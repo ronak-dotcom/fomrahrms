@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/color_theme_notifier.dart';
 import '../models/user_session.dart';
 import '../theme/app_theme.dart';
+import 'desktop_shell.dart';
 import 'profile_avatar_button.dart';
 
 class WelcomeBanner extends StatefulWidget {
@@ -42,13 +43,16 @@ class _WelcomeBannerState extends State<WelcomeBanner> {
 
   String get _greeting {
     final h = _now.hour;
-    if (h < 12) return 'Happy Morning';
-    if (h < 17) return 'Happy Afternoon';
-    return 'Happy Evening';
+    if (h < 12) return 'Happy morning';
+    if (h < 17) return 'Happy afternoon';
+    return 'Happy evening';
   }
 
   @override
   Widget build(BuildContext context) {
+    // The desktop layout's top bar already says "Happy morning, <name>";
+    // the banner under it said it a second time (layout check, 30 Nov 2026).
+    if (DesktopChrome.active(context)) return const SizedBox.shrink();
     final name = UserSession.name.isNotEmpty ? UserSession.name : 'Admin';
     final wide = MediaQuery.of(context).size.width > 500;
     return ListenableBuilder(

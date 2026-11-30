@@ -176,10 +176,14 @@ class _TaskManagementPageState extends State<TaskManagementPage>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Task Management',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.headlineMedium),
+                    // Shrinks to fit rather than cutting the title off on a phone.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text('Task Management',
+                          maxLines: 1,
+                          style: Theme.of(context).textTheme.headlineMedium),
+                    ),
                     if (!narrow) ...[
                       const SizedBox(height: 2),
                       Text('Create, assign and track tasks efficiently',
@@ -241,7 +245,9 @@ class _TaskManagementPageState extends State<TaskManagementPage>
           ),
           const SizedBox(height: 12),
 
-          // Tab bar
+          // Tab bar. Salary review is HR's and Management's; a manager sees
+          // their team's tasks only (layout check, 30 Nov 2026).
+          if (UserSession.role != UserRole.reportingManager)
           TabBar(
             controller: _tabController,
             labelColor: AppTheme.primaryBlue,

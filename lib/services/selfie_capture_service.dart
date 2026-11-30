@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
-import 'web_camera.dart';
+import 'web_camera_stub.dart' if (dart.library.html) 'web_camera.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/image_compress.dart';

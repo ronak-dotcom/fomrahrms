@@ -274,8 +274,10 @@ class _HrEmployeeRecordsPageState extends State<HrEmployeeRecordsPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ── Header ────────────────────────────────────────────────────
-            Builder(builder: (context) {
-              final narrow = MediaQuery.of(context).size.width < 600;
+            // Sized by the space this page has, not the screen: beside the
+            // menu at tablet width the title was squeezed to "E…".
+            LayoutBuilder(builder: (context, box) {
+              final narrow = box.maxWidth < 720;
               final canManage = UserSession.role == UserRole.hr ||
                   UserSession.role == UserRole.management;
               return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -294,10 +296,14 @@ class _HrEmployeeRecordsPageState extends State<HrEmployeeRecordsPage> {
                 ],
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Employee Directory',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.headlineMedium),
+                    // Shrinks to fit rather than cutting the title off on a phone.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text('Employee Directory',
+                          maxLines: 1,
+                          style: Theme.of(context).textTheme.headlineMedium),
+                    ),
                     if (!narrow) ...[
                       const SizedBox(height: 2),
                       Text('Manage and view employee information',
