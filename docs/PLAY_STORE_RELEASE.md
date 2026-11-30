@@ -130,7 +130,7 @@ notification arriving, apply leave, open a payslip.
   review. A first review usually takes a few days.
 
 ## 4. Before submitting: the privacy policy
-`web/privacy.html` is a draft. Fill in the bracketed parts (date, retention
+`docs/privacy-policy-draft.html` is a draft. Fill in the bracketed parts (date, retention
 period for employment records, contact name, address, email and phone),
-have it reviewed, then publish it with the website. It will be at
+have it reviewed, then move it to `web/privacy.html` and publish the website. It will be at
 `https://hrms.fomrahousing.in/privacy.html`.
