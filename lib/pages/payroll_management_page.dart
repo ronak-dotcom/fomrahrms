@@ -189,9 +189,14 @@ class _PayrollManagementPageState extends State<PayrollManagementPage> {
             ],
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Payroll Management',
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.headlineMedium),
+                // Shrinks to fit rather than cutting the title off on a phone.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text('Payroll Management',
+                      maxLines: 1,
+                      style: Theme.of(context).textTheme.headlineMedium),
+                ),
                 if (!narrow) ...[
                   const Text('HR Management', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
                 ],

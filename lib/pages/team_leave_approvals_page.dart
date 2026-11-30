@@ -864,10 +864,14 @@ class _TeamLeaveApprovalsPageState extends State<TeamLeaveApprovalsPage>
               ],
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.headlineMedium),
+                  // Shrinks to fit rather than cutting the title off on a phone.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(title,
+                        maxLines: 1,
+                        style: Theme.of(context).textTheme.headlineMedium),
+                  ),
                   if (!narrow) ...[
                     const SizedBox(height: 2),
                     Text(subtitle,

@@ -161,7 +161,10 @@ class AppStatStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (_, constraints) {
-      final narrow = constraints.maxWidth < 520;
+      // One row only when each card gets ~210px: beside the menu at tablet
+      // width four cards split their labels mid-word (layout check, 30 Nov
+      // 2026). Otherwise two per row.
+      final narrow = constraints.maxWidth < cards.length * 210;
       if (narrow) {
         final rows = <Widget>[];
         for (int i = 0; i < cards.length; i += 2) {

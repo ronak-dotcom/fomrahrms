@@ -95,6 +95,10 @@ class _SectionTabStripState extends State<SectionTabStrip> {
   final _activeKey = GlobalKey();
   bool _moreLeft = false;
   bool _moreRight = false;
+  // Until the person scrolls the strip themselves, keep the selected tab in
+  // view as sizes settle (the web font loads after the first layout and
+  // widens the labels).
+  bool _userScrolled = false;
 
   @override
   void initState() {
@@ -160,9 +164,18 @@ class _SectionTabStripState extends State<SectionTabStrip> {
         color: Colors.white,
         border: Border(bottom: BorderSide(color: MobileUi.line)),
       ),
-      child: NotificationListener<ScrollMetricsNotification>(
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n is ScrollStartNotification && n.dragDetails != null) _userScrolled = true;
+          return false;
+        },
+        child: NotificationListener<ScrollMetricsNotification>(
         onNotification: (_) {
-          _edges();
+          if (!_userScrolled) {
+            _reveal();
+          } else {
+            _edges();
+          }
           return false;
         },
         child: Stack(children: [
@@ -177,6 +190,7 @@ class _SectionTabStripState extends State<SectionTabStrip> {
           if (_moreLeft) Positioned(left: 0, top: 0, bottom: 0, child: fade(true)),
           if (_moreRight) Positioned(right: 0, top: 0, bottom: 0, child: fade(false)),
         ]),
+        ),
       ),
     );
   }

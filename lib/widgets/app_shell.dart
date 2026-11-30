@@ -18,7 +18,7 @@ List<SectionSpec> get _sections => [
         const SectionTab('Requests', '/hr/approvals', title: 'Approvals'),
         const SectionTab('Staff portal', '/leave/staff-portal-approvals', title: 'Staff portal approvals'),
         const SectionTab('Late arrivals', '/late-review', title: 'Late review'),
-        const SectionTab('Sent for approval', '/hr/sent-for-approval', title: 'Sent to Management for approval'),
+        const SectionTab('Sent for approval', '/hr/sent-for-approval', title: 'Sent for approval'),
         // HR flagged as a reporting manager also decides their team's leave.
         if (UserSession.isReportingManager)
           const SectionTab('Team leave', '/hr/leave/team-approvals', title: 'Team leave approvals'),

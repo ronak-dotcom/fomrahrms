@@ -188,7 +188,9 @@ class _TopBar extends StatelessWidget {
                   fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.3,
                   color: AppTheme.textPrimary)),
         ),
-        if (atHome)
+        // The date only where there is room: at tablet width it pushed the
+        // greeting down to "Happy m…" (layout check, 30 Nov 2026).
+        if (atHome && MediaQuery.of(context).size.width >= 1100)
           Text('${_weekdays[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}', style: muted)
         else if (parent != null)
           InkWell(
