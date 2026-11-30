@@ -17,6 +17,7 @@ const _sections = <SectionSpec>[
   SectionSpec('Approvals', Icons.inbox_rounded, [
     SectionTab('Leave', '/management/leave/team-approvals', title: 'Leave approvals',
         alsoMatches: ['/management/leave/approvals']),
+    SectionTab('HR changes', '/management/hr-changes', title: 'HR changes to approve'),
     SectionTab('Salary', '/management/salary-approvals', title: 'Salary approvals'),
     SectionTab('Late arrivals', '/management/late-review', title: 'Late review'),
     SectionTab('Confirmations', '/management/onroll-approvals', title: 'Confirmations'),

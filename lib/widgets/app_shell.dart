@@ -18,6 +18,7 @@ List<SectionSpec> get _sections => [
         const SectionTab('Requests', '/hr/approvals', title: 'Approvals'),
         const SectionTab('Staff portal', '/leave/staff-portal-approvals', title: 'Staff portal approvals'),
         const SectionTab('Late arrivals', '/late-review', title: 'Late review'),
+        const SectionTab('Sent for approval', '/hr/sent-for-approval', title: 'Sent to Management for approval'),
         // HR flagged as a reporting manager also decides their team's leave.
         if (UserSession.isReportingManager)
           const SectionTab('Team leave', '/hr/leave/team-approvals', title: 'Team leave approvals'),
@@ -27,6 +28,7 @@ List<SectionSpec> get _sections => [
         SectionTab('Date range', '/attendance-range', title: 'Attendance by date range'),
         SectionTab('Leave', '/leave-management', title: 'Leave records'),
         SectionTab('New joiners', '/joiner-attendance', title: 'New joiners: days before the account opened'),
+        SectionTab('Fixes', '/hr/missing-checkouts', title: 'Missing check-outs & added days'),
       ]),
       SectionSpec('People', Icons.groups_rounded, [
         const SectionTab('Employees', '/employee-management', title: 'Employees'),

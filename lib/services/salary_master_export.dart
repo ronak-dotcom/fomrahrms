@@ -137,6 +137,7 @@ class SalaryMasterExport {
     _Col('LOP days', 'Unpaid leave', 'leave_lop', _K.days, 8),
     _Col('LOP days', 'Late LOP', 'late_lop', _K.days, 7),
     _Col('LOP days', 'Permission LOP', 'permission_lop', _K.days, 11),
+    _Col('LOP days', 'HR adjustment', 'days_adjustment', _K.days, 10),
     _Col('LOP days', 'Total LOP', 'days_lost', _K.daysTotal, 7),
     _Col('LOP days', 'Payable days', 'payable_days', _K.days, 8),
     _Col('Fixed monthly salary', 'Basic', 'fixed_basic', _K.money, 11),
