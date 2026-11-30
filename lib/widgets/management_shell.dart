@@ -18,6 +18,9 @@ const _sections = <SectionSpec>[
     SectionTab('Leave', '/management/leave/team-approvals', title: 'Leave approvals',
         alsoMatches: ['/management/leave/approvals']),
     SectionTab('HR changes', '/management/hr-changes', title: 'HR changes'),
+    // Exits are Management's to approve, so they sit with the other approvals
+    // (30 Nov 2026: Vasumathi's exit waited four days unseen under People).
+    SectionTab('Exits', '/management/exits', title: 'Exits & F&F'),
     SectionTab('Salary', '/management/salary-approvals', title: 'Salary approvals'),
     SectionTab('Late arrivals', '/management/late-review', title: 'Late review'),
     SectionTab('Confirmations', '/management/onroll-approvals', title: 'Confirmations'),
@@ -39,7 +42,6 @@ const _sections = <SectionSpec>[
   SectionSpec('People', Icons.groups_rounded, [
     SectionTab('Employees', '/management/employee-management', title: 'Employees'),
     SectionTab('Onboarding', '/management/employee-onboarding', title: 'Onboarding'),
-    SectionTab('Exits', '/management/exits', title: 'Exits & F&F'),
     SectionTab('Interviews', '/management/interview-process', title: 'Interviews',
         alsoMatches: ['/management/candidate-detail']),
     SectionTab('Interview review', '/management/interview-review', title: 'Interview review'),

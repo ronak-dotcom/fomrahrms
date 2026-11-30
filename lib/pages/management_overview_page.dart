@@ -6,6 +6,7 @@ import '../models/attendance_store.dart';
 import '../models/leave_store.dart';
 import '../models/office_timing.dart';
 import '../models/user_session.dart';
+import '../services/exit_service.dart';
 import '../services/notification_service.dart';
 import '../services/salary_master_export.dart';
 import '../services/supabase_service.dart';
@@ -119,6 +120,10 @@ class _ManagementOverviewPageState extends State<ManagementOverviewPage> {
     try {
       final hr = await SupabaseService.fetchChangeRequests(pendingOnly: true).timeout(const Duration(seconds: 8));
       queues['/management/hr-changes'] = hr.length;
+    } catch (_) {/* badge hidden */}
+    try {
+      final exits = await ExitService.fetchExits().timeout(const Duration(seconds: 8));
+      queues['/management/exits'] = exits.where((x) => x.status == 'pending').length;
     } catch (_) {/* badge hidden */}
 
     if (!mounted) return;
@@ -391,6 +396,7 @@ class _ManagementOverviewPageState extends State<ManagementOverviewPage> {
       '/management/onroll-approvals': 'Confirmations',
       '/management/kra-approvals': 'KRA approvals',
       '/management/hr-changes': "HR's changes to attendance, leave and pay",
+      '/management/exits': 'Exits to approve',
     };
     final queues = _otherQueues.entries.where((e) => e.value > 0).toList();
     final total = _pendingLeave.length + queues.fold<int>(0, (t, e) => t + e.value);

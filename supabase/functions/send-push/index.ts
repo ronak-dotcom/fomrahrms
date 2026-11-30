@@ -18,9 +18,9 @@
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY — from Project Settings > API
 //   FCM_SERVICE_ACCOUNT — full JSON contents of the Firebase service-account
 //     key (Project Settings > Service Accounts > Generate new private key)
-//   PUSH_TRIGGER_SECRET — shared secret the notify_push() trigger must
-//     present; same value stored in Vault as 'push_trigger_secret' (see the
-//     migration for the one-time setup SQL).
+//   The shared secret the notify_push() trigger presents is Vault's
+//     'push_trigger_secret' (created by 20261130130000_push_secret_in_vault);
+//     deploy with verify_jwt off, since a database trigger has no user token.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import admin from "npm:firebase-admin@12";
@@ -64,9 +64,19 @@ function categoryFor(type: string): string {
 
 Deno.serve(async (req) => {
   try {
-    const expectedSecret = Deno.env.get("PUSH_TRIGGER_SECRET");
-    const providedSecret = req.headers.get("x-push-secret");
-    if (!expectedSecret || providedSecret !== expectedSecret) {
+    // The secret lives in Vault ('push_trigger_secret'); notify_push() sends
+    // it, and push_secret_ok() checks it without it ever leaving the
+    // database. PUSH_TRIGGER_SECRET, if set, is accepted as well. (30 Nov
+    // 2026: the Vault secret had never been created and every push was
+    // refused.)
+    const providedSecret = req.headers.get("x-push-secret") ?? "";
+    const envSecret = Deno.env.get("PUSH_TRIGGER_SECRET");
+    let authorised = !!envSecret && providedSecret === envSecret;
+    if (!authorised && providedSecret) {
+      const { data } = await supabase.rpc("push_secret_ok", { p_secret: providedSecret });
+      authorised = data === true;
+    }
+    if (!authorised) {
       return new Response("unauthorized", { status: 401 });
     }
 
