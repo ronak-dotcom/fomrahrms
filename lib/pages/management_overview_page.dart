@@ -115,6 +115,10 @@ class _ManagementOverviewPageState extends State<ManagementOverviewPage> {
     try {
       final kra = await SupabaseService.fetchKraDocuments().timeout(const Duration(seconds: 8));
       queues['/management/kra-approvals'] = kra.where((d) => d.isPending).length;
+    } catch (_) {}
+    try {
+      final hr = await SupabaseService.fetchChangeRequests(pendingOnly: true).timeout(const Duration(seconds: 8));
+      queues['/management/hr-changes'] = hr.length;
     } catch (_) {/* badge hidden */}
 
     if (!mounted) return;
@@ -386,6 +390,7 @@ class _ManagementOverviewPageState extends State<ManagementOverviewPage> {
       '/management/approvals': 'Other requests (salary, location, manager changes)',
       '/management/onroll-approvals': 'Confirmations',
       '/management/kra-approvals': 'KRA approvals',
+      '/management/hr-changes': "HR's changes to attendance, leave and pay",
     };
     final queues = _otherQueues.entries.where((e) => e.value > 0).toList();
     final total = _pendingLeave.length + queues.fold<int>(0, (t, e) => t + e.value);

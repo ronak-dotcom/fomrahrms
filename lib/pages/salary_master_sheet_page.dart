@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import '../models/user_session.dart';
 import '../services/salary_master_export.dart';
 import '../services/supabase_service.dart';
 import '../theme/app_theme.dart';
@@ -126,6 +127,97 @@ class _SalaryMasterSheetPageState extends State<SalaryMasterSheetPage> {
 
   double _sumBy(double Function(Map<String, dynamic>) f) =>
       _paid.fold<double>(0, (t, r) => t + f(r));
+
+  /// HR's weekly report #3: adjust a person's LOP days for the cycle, with a
+  /// reason. HR's adjustment applies once Management approves it.
+  Future<void> _adjust(Map<String, dynamic> r) async {
+    final current = r['days_adjustment'] as num?;
+    final ctrl = TextEditingController(text: current == null ? '' : _days(current));
+    final reasonCtrl = TextEditingController(text: (r['days_adjustment_reason'] as String?) ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Adjust days: ${r['employee_name']}'),
+        content: SizedBox(
+          width: 400,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Now: paid ${_days(_n(r, 'payable_days'))} of ${_n(r, 'cycle_days')} days, '
+                'LOP ${_days(_n(r, 'days_lost'))}.',
+                style: const TextStyle(fontSize: 13)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(signed: true, decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'LOP days to add (e.g. 1) or take off (e.g. -1)',
+                helperText: 'Half days allowed. 0 removes the adjustment.',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: reasonCtrl,
+              decoration: const InputDecoration(labelText: 'Reason', border: OutlineInputBorder()),
+            ),
+            if (!UserSession.isManagement) ...[
+              const SizedBox(height: 8),
+              const Text('This applies once Management approves it.',
+                  style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+            ],
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(UserSession.isManagement ? 'Apply' : 'Send for approval')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final v = double.tryParse(ctrl.text.trim().replaceAll('+', ''));
+    String? problem;
+    if (v == null || (v * 2).roundToDouble() != v * 2 || v.abs() > 31) {
+      problem = 'Enter a number of days, in halves (for example 1, 0.5 or -1).';
+    } else if (v != 0 && reasonCtrl.text.trim().isEmpty) {
+      problem = 'A reason is needed.';
+    }
+    if (problem != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem), backgroundColor: Colors.red.shade700));
+      return;
+    }
+    final err = await SupabaseService.savePayrollDayAdjustment(
+      employeeId: '${r['employee_id']}',
+      cycleLabel: attendanceCycleLabel(_cycleEnd),
+      lopDays: v!,
+      reason: reasonCtrl.text.trim(),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(err != null
+          ? 'Could not save: $err'
+          : UserSession.isManagement
+              ? 'Applied.'
+              : 'Sent to Management. Pay changes once they approve.'),
+      backgroundColor: err != null ? Colors.red.shade700 : null,
+    ));
+    await _load();
+  }
+
+  bool _canAdjust(Map<String, dynamic> r) => r['payslip_status'] != 'published';
+
+  /// "Adjusted −1 day" and/or "Waiting: +0.5 day", under the name.
+  String? _adjNote(Map<String, dynamic> r) {
+    String sd(num v) => '${v > 0 ? '+' : '−'}${_days(v.abs())} day${v.abs() == 1 ? '' : 's'}';
+    final a = r['days_adjustment'] as num?;
+    final p = r['days_adjustment_pending'] as num?;
+    final parts = [
+      if (a != null && a != 0) 'Adjusted ${sd(a)}',
+      if (p != null) 'Waiting for Management: ${p == 0 ? 'remove' : sd(p)}',
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
 
   Future<void> _load() async {
     setState(() {
@@ -419,7 +511,8 @@ class _SalaryMasterSheetPageState extends State<SalaryMasterSheetPage> {
 
   String _lopTip(Map<String, dynamic> r) =>
       'Absent without leave ${_days(_n(r, 'absence_lop'))} · unpaid leave ${_days(_n(r, 'leave_lop'))} · '
-      'late ${_days(_n(r, 'late_lop'))} · permission ${_days(_n(r, 'permission_lop'))}';
+      'late ${_days(_n(r, 'late_lop'))} · permission ${_days(_n(r, 'permission_lop'))}'
+      '${_n(r, 'days_adjustment') != 0 ? ' · HR adjustment ${_n(r, 'days_adjustment') > 0 ? '+' : ''}${_days(_n(r, 'days_adjustment'))}' : ''}';
 
   Widget _table() {
     const head = TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.textSecondary);
@@ -483,8 +576,21 @@ class _SalaryMasterSheetPageState extends State<SalaryMasterSheetPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('${r['employee_name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    Text('${r['employee_id']} · ${r['department'] ?? ''}',
-                        style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text('${r['employee_id']} · ${r['department'] ?? ''}',
+                          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                      if (_canAdjust(r))
+                        InkWell(
+                          onTap: () => _adjust(r),
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: Text('Adjust days',
+                                style: TextStyle(fontSize: 12, color: AppTheme.primaryBlue, fontWeight: FontWeight.w600)),
+                          ),
+                        ),
+                    ]),
+                    if (_adjNote(r) != null)
+                      Text(_adjNote(r)!, style: TextStyle(fontSize: 11, color: Colors.orange.shade800)),
                   ],
                 )),
                 numCell('${_days(_n(r, 'payable_days'))} / ${_n(r, 'cycle_days')}'),
@@ -587,6 +693,16 @@ class _SalaryMasterSheetPageState extends State<SalaryMasterSheetPage> {
         ]),
       ),
       line('LOP: late / permission', _n(r, 'late_lop') + _n(r, 'permission_lop'), days: true),
+      if (_n(r, 'days_adjustment') != 0)
+        line('LOP: HR adjustment${(r['days_adjustment_reason'] ?? '') != '' ? ' (${r['days_adjustment_reason']})' : ''}',
+            _n(r, 'days_adjustment'), days: true),
+      if (_adjNote(r) != null && r['days_adjustment_pending'] != null)
+        Text(_adjNote(r)!, style: TextStyle(fontSize: 12, color: Colors.orange.shade800)),
+      if (_canAdjust(r))
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(onPressed: () => _adjust(r), child: const Text('Adjust days')),
+        ),
       line('Payable days', _n(r, 'payable_days'), days: true, bold: true),
       head('Leave balance (opening → availed → closing)'),
       for (final (b, l) in const [('cl', 'CL'), ('ml', 'ML'), ('el', 'EL')])

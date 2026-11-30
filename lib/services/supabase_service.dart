@@ -4237,6 +4237,154 @@ class SupabaseService {
     }
   }
 
+  // ── HR changes waiting for Management (30 Nov 2026) ─────────────────
+
+  /// HR's held edits. [mineOnly] limits them to the signed-in person's;
+  /// [pendingOnly] to those still waiting.
+  static Future<List<Map<String, dynamic>>> fetchChangeRequests(
+      {bool mineOnly = false, bool pendingOnly = false, int limit = 100}) async {
+    try {
+      var q = _db!.from('change_requests').select();
+      if (mineOnly) q = q.eq('requested_by_email', UserSession.email.trim().toLowerCase());
+      if (pendingOnly) q = q.eq('status', 'pending');
+      final rows = await q.order('requested_at', ascending: false).limit(limit);
+      return List<Map<String, dynamic>>.from(rows);
+    } catch (e) {
+      _writeFailed('fetchChangeRequests', e);
+      return [];
+    }
+  }
+
+  /// Returns 'approved', 'rejected', 'failed: <why>' or an error message.
+  static Future<String> decideChangeRequest(String id, bool approve, {String note = ''}) async {
+    try {
+      final r = await _db?.rpc('decide_change_request',
+          params: {'p_id': id, 'p_approve': approve, 'p_note': note});
+      return (r as String?) ?? 'failed';
+    } catch (e) {
+      _writeFailed('decideChangeRequest', e);
+      return 'failed: $e';
+    }
+  }
+
+  static Future<String?> cancelChangeRequest(String id) async {
+    try {
+      await _db?.rpc('cancel_change_request', params: {'p_id': id});
+      return null;
+    } catch (e) {
+      _writeFailed('cancelChangeRequest', e);
+      return e.toString();
+    }
+  }
+
+  /// HR's adjustment of a person's LOP days for a cycle (positive: more LOP,
+  /// negative: fewer). Held for Management like any HR edit; Management's
+  /// own applies at once.
+  static Future<String?> savePayrollDayAdjustment({
+    required String employeeId,
+    required String cycleLabel,
+    required double lopDays,
+    required String reason,
+  }) async {
+    try {
+      if (lopDays == 0) {
+        await _db?.from('payroll_day_adjustments').delete()
+            .eq('employee_id', employeeId).eq('cycle_label', cycleLabel);
+      } else {
+        await _db?.from('payroll_day_adjustments').upsert({
+          'employee_id': employeeId,
+          'cycle_label': cycleLabel,
+          'lop_days': lopDays,
+          'reason': reason,
+          'created_by': UserSession.name,
+        }, onConflict: 'employee_id,cycle_label');
+      }
+      logAuditEvent('payroll_day_adjustment', targetType: 'payroll_day_adjustments',
+          targetId: '$employeeId/$cycleLabel', details: {'lop_days': lopDays});
+      return null;
+    } catch (e) {
+      _writeFailed('savePayrollDayAdjustment', e);
+      return e.toString();
+    }
+  }
+
+  /// HR adds a day's attendance for someone (when the app failed them).
+  /// [checkIn]/[checkOut] are 'HH:MM'.
+  static Future<String?> addAttendanceDay({
+    required String employeeId,
+    required String employeeName,
+    required DateTime day,
+    required String checkIn,
+    required String checkOut,
+    required String reason,
+  }) async {
+    String two(int n) => n.toString().padLeft(2, '0');
+    final id = '${employeeId}_${two(day.day)}-${two(day.month)}-${day.year}';
+    try {
+      await _db?.from('attendance_records').insert({
+        'id': id,
+        'employee_id': employeeId,
+        'employee_name': employeeName,
+        'date': '${two(day.day)}/${two(day.month)}/${day.year}',
+        'check_in_time': checkIn,
+        'check_out_time': checkOut,
+        'check_in_note': 'Added by ${UserSession.name}: $reason',
+        'check_out_note': reason,
+        'verification': 'vouched',
+        'vouched_hr_by': UserSession.name,
+        'location_policy_name': 'Added by HR',
+      });
+      logAuditEvent('attendance_added_by_hr', targetType: 'attendance_records', targetId: id);
+      return null;
+    } catch (e) {
+      _writeFailed('addAttendanceDay', e);
+      final s = e.toString();
+      if (s.contains('duplicate key')) {
+        return 'There is already an attendance record for that day. Correct it from Attendance records instead.';
+      }
+      return s;
+    }
+  }
+
+  /// Days closed automatically because nobody checked out, not yet reviewed.
+  static Future<List<Map<String, dynamic>>> fetchMissingCheckouts() async {
+    try {
+      final rows = await _db
+          ?.from('attendance_records')
+          .select('id, employee_id, employee_name, date, date_iso, check_in_time, check_out_time, check_out_note')
+          .eq('check_out_auto', true)
+          .eq('check_out_reviewed_by', '')
+          .order('date_iso', ascending: false)
+          .limit(300);
+      return List<Map<String, dynamic>>.from(rows ?? []);
+    } catch (e) {
+      _writeFailed('fetchMissingCheckouts', e);
+      return [];
+    }
+  }
+
+  /// HR has looked at an auto-closed day. With [correctedCheckOut], the real
+  /// time is proposed too, which waits for Management.
+  static Future<String?> reviewMissingCheckout(String recordId,
+      {String? correctedCheckOut, String note = ''}) async {
+    try {
+      await _db?.from('attendance_records').update({
+        'check_out_reviewed_by': UserSession.name,
+        'check_out_reviewed_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', recordId);
+      if (correctedCheckOut != null) {
+        await _db?.from('attendance_records').update({
+          'check_out_time': correctedCheckOut,
+          'check_out_note': note.isEmpty ? 'Check-out time corrected by HR' : note,
+        }).eq('id', recordId);
+      }
+      return null;
+    } catch (e) {
+      _writeFailed('reviewMissingCheckout', e);
+      return e.toString();
+    }
+  }
+
   static Future<List<Map<String, dynamic>>> fetchCycleReport(
       DateTime cycleEnd, {List<String>? employeeIds}) async {
     try {

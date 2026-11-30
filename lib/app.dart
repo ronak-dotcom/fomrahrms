@@ -104,6 +104,9 @@ import 'pages/staff/staff_permission_page.dart';
 import 'pages/staff/staff_profile_page.dart';
 import 'pages/exits_page.dart';
 import 'pages/joiner_attendance_page.dart';
+import 'pages/hr_changes_page.dart';
+import 'pages/attendance_fixes_page.dart';
+import 'services/hr_change_watcher.dart';
 import 'constants/org_lists.dart';
 
 /// Personal, self-service pages — the things an employee does about their own
@@ -361,6 +364,8 @@ final _router = GoRouter(
         GoRoute(path: '/reports-analytics',               builder: (_, __) => const ReportsAnalyticsPage()),
         GoRoute(path: '/exits',                           builder: (_, __) => const ExitsPage()),
         GoRoute(path: '/joiner-attendance',               builder: (_, __) => const JoinerAttendancePage()),
+        GoRoute(path: '/hr/sent-for-approval',             builder: (_, __) => const HrChangesPage(forManagement: false)),
+        GoRoute(path: '/hr/missing-checkouts',             builder: (_, __) => const AttendanceFixesPage()),
         // HR personal pages (My Space)
         GoRoute(path: '/hr/my-details',             builder: (_, __) => const MyProfilePage()),
         GoRoute(path: '/hr/my-attendance',            builder: (_, __) => const MyAttendancePage(checkInRoute: '/hr/attendance/check-in-out')),
@@ -624,6 +629,7 @@ final _router = GoRouter(
         GoRoute(path: '/management/maintenance-management', builder: (_, __) => const MaintenanceManagementPage()),
         GoRoute(path: '/management/approvals',              builder: (_, __) => const ApprovalsPage()),
         GoRoute(path: '/management/late-review',            builder: (_, __) => const LateReviewPage()),
+        GoRoute(path: '/management/hr-changes',             builder: (_, __) => const HrChangesPage(forManagement: true)),
         GoRoute(path: '/management/attendance-range',       builder: (_, __) => const AttendanceRangePage()),
         GoRoute(path: '/management/salary-approvals',       builder: (_, __) => const SalaryApprovalsPage()),
         GoRoute(path: '/management/notifications',          builder: (_, __) => const NotificationsPage()),
@@ -686,7 +692,10 @@ class _FomraHrmsAppState extends State<FomraHrmsApp> with WidgetsBindingObserver
     super.dispose();
   }
 
-  void _onRoute() => GpsTrackingService.resumeIfCheckedIn();
+  void _onRoute() {
+    GpsTrackingService.resumeIfCheckedIn();
+    HrChangeWatcher.sync();
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -709,6 +718,7 @@ class _FomraHrmsAppState extends State<FomraHrmsApp> with WidgetsBindingObserver
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         routerConfig: _router,
+        scaffoldMessengerKey: appMessengerKey,
         // Lets "Report a problem" attach a picture of the current screen.
         builder: (context, child) => RepaintBoundary(
           key: ErrorReporter.screenKey,
