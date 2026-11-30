@@ -270,13 +270,14 @@ class _GaugePainter extends CustomPainter {
 }
 
 // ── Mini bar chart (decorative, for count-only cards) ────────────────────────
+// No month labels: the bars are decoration, not data, and the labels wrapped
+// onto two lines on phones.
 
 class _BarChartWidget extends StatelessWidget {
   final Color color;
   const _BarChartWidget({required this.color});
 
   static const _hts    = [0.35, 0.50, 1.0, 0.60, 0.75, 0.55];
-  static const _labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
   static const _maxH   = 38.0;
   static const _barW   = 9.0;
 
@@ -298,21 +299,6 @@ class _BarChartWidget extends StatelessWidget {
                 color: i == 2 ? color : color.withValues(alpha: 0.28),
                 borderRadius: BorderRadius.circular(3),
               ),
-            ),
-          )),
-        ),
-        const SizedBox(height: 3),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: List.generate(_labels.length, (i) => Padding(
-            padding: EdgeInsets.only(left: i == 0 ? 0 : 3),
-            child: SizedBox(
-              width: _barW,
-              child: Text(_labels[i],
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontSize: 6,
-                      color: color.withValues(alpha: 0.5))),
             ),
           )),
         ),

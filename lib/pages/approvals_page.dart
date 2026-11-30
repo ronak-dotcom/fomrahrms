@@ -1107,41 +1107,54 @@ class _ApprovalsPageState extends State<ApprovalsPage> with SingleTickerProvider
             child: _summaryBanner(),
           ),
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(
-            child: TabBar(
-              controller: _tabs,
-              isScrollable: true,
-              labelColor: AppTheme.primaryBlueDark,
-              unselectedLabelColor: Colors.grey,
-              indicatorColor: AppTheme.primaryBlueDark,
-              labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-              unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.normal),
-              tabs: [
-                for (var i = 0; i < _tabLabels.length; i++)
-                  Tab(child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(_tabIcons[i], size: 15),
-                    const SizedBox(width: 6),
-                    Text(i == 1 ? 'Pending ($_totalPending)' : _tabLabels[i]),
-                  ])),
-              ],
+        Builder(builder: (context) {
+          // On a phone the month button took the space the tabs needed and
+          // cut "Pending (n)" off; there it sits on its own line (layout
+          // check, 30 Nov 2026).
+          final narrow = MediaQuery.of(context).size.width < 600;
+          final tabBar = TabBar(
+            controller: _tabs,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelColor: AppTheme.primaryBlueDark,
+            unselectedLabelColor: Colors.grey,
+            indicatorColor: AppTheme.primaryBlueDark,
+            labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.normal),
+            tabs: [
+              for (var i = 0; i < _tabLabels.length; i++)
+                Tab(child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(_tabIcons[i], size: 15),
+                  const SizedBox(width: 6),
+                  Text(i == 1 ? 'Pending ($_totalPending)' : _tabLabels[i]),
+                ])),
+            ],
+          );
+          final month = OutlinedButton.icon(
+            onPressed: _pickStatsMonth,
+            icon: const Icon(Icons.filter_list_rounded, size: 16),
+            label: Text(monthLabel(_statsMonth)),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFF374151),
+              side: const BorderSide(color: Color(0xFFE5E7EB)),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 24),
-            child: OutlinedButton.icon(
-              onPressed: _pickStatsMonth,
-              icon: const Icon(Icons.filter_list_rounded, size: 16),
-              label: Text(monthLabel(_statsMonth)),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF374151),
-                side: const BorderSide(color: Color(0xFFE5E7EB)),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          );
+          if (narrow) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Align(alignment: Alignment.centerRight, child: month),
               ),
-            ),
-          ),
-        ]),
+              tabBar,
+            ]);
+          }
+          return Row(children: [
+            Expanded(child: tabBar),
+            Padding(padding: const EdgeInsets.only(right: 24), child: month),
+          ]);
+        }),
         _loading
             ? const Padding(
                 padding: EdgeInsets.symmetric(vertical: 60),

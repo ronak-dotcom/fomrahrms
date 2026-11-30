@@ -13,6 +13,22 @@ if (localPropertiesFile.exists()) {
     }
 }
 
+// Release signing (Play Store). The upload key and its passwords live in
+// android/key.properties, which is not committed:
+//   storePassword=...
+//   keyPassword=...
+//   keyAlias=upload
+//   storeFile=/path/to/upload-keystore.jks
+// Without it, a release build is signed with the debug key, which Play
+// rejects; that is only for trying a build on a phone.
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('key.properties')
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withReader('UTF-8') { reader ->
+        keystoreProperties.load(reader)
+    }
+}
+
 def flutterVersionCode = localProperties.getProperty('flutter.versionCode')
 if (flutterVersionCode == null) {
     flutterVersionCode = '1'
@@ -40,14 +56,26 @@ android {
     defaultConfig {
         applicationId "in.fomrahousing.hrms"
         minSdkVersion flutter.minSdkVersion
-        targetSdk 34
+        // Google Play requires new apps to target a recent Android version.
+        targetSdk 35
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
     }
 
+    signingConfigs {
+        release {
+            if (keystorePropertiesFile.exists()) {
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+            }
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig signingConfigs.debug
+            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
             minifyEnabled false
             shrinkResources false
         }

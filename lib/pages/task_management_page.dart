@@ -241,7 +241,9 @@ class _TaskManagementPageState extends State<TaskManagementPage>
           ),
           const SizedBox(height: 12),
 
-          // Tab bar
+          // Tab bar. Salary review is HR's and Management's; a manager sees
+          // their team's tasks only (layout check, 30 Nov 2026).
+          if (UserSession.role != UserRole.reportingManager)
           TabBar(
             controller: _tabController,
             labelColor: AppTheme.primaryBlue,

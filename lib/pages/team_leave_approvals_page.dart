@@ -917,21 +917,21 @@ class _TeamLeaveApprovalsPageState extends State<TeamLeaveApprovalsPage>
                   scrollDirection: Axis.horizontal,
                   child: Row(children: [
                     _PillTab(
-                      label: 'Leave Applications',
+                      label: 'Leave',
                       count: _leaveSection.length,
                       selected: _tabController.index == 0,
                       onTap: () => setState(() { _tabController.index = 0; _page = 0; }),
                     ),
                     const SizedBox(width: 8),
                     _PillTab(
-                      label: 'Permission Applications',
+                      label: 'Permission',
                       count: _permSection.length,
                       selected: _tabController.index == 1,
                       onTap: () => setState(() { _tabController.index = 1; _page = 0; }),
                     ),
                     const SizedBox(width: 8),
                     _PillTab(
-                      label: widget.onlyDepartments != null ? 'Staff List' : 'Comp Off Applications',
+                      label: widget.onlyDepartments != null ? 'Staff list' : 'Comp off',
                       count: widget.onlyDepartments != null ? _staffList.length : _compOffSection.length,
                       selected: _tabController.index == 2,
                       onTap: () => setState(() { _tabController.index = 2; _page = 0; }),
