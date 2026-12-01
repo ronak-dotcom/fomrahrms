@@ -125,6 +125,10 @@ class _ManagementOverviewPageState extends State<ManagementOverviewPage> {
       final exits = await ExitService.fetchExits().timeout(const Duration(seconds: 8));
       queues['/management/exits'] = exits.where((x) => x.status == 'pending').length;
     } catch (_) {/* badge hidden */}
+    try {
+      final forms = await SupabaseService.countOnboardingForwarded().timeout(const Duration(seconds: 8));
+      queues['/management/employee-onboarding'] = forms;
+    } catch (_) {/* badge hidden */}
 
     if (!mounted) return;
     setState(() {
@@ -397,6 +401,7 @@ class _ManagementOverviewPageState extends State<ManagementOverviewPage> {
       '/management/kra-approvals': 'KRA approvals',
       '/management/hr-changes': "HR's changes to attendance, leave and pay",
       '/management/exits': 'Exits to approve',
+      '/management/employee-onboarding': 'Joining forms to approve',
     };
     final queues = _otherQueues.entries.where((e) => e.value > 0).toList();
     final total = _pendingLeave.length + queues.fold<int>(0, (t, e) => t + e.value);

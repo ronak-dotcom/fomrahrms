@@ -3137,11 +3137,9 @@ class SupabaseService {
   static Future<List<Map<String, dynamic>>> fetchOnboardingBirthdaysForMonth(
       int month) async {
     try {
-      final data = await _db
-          ?.from('onboarding_forms')
-          .select('name, form_data, assigned_emp_id, status, submitted_at')
-          .eq('status', 'access_granted')
-          .order('submitted_at', ascending: false);
+      // Only names and dates of birth, through onboarding_birthdays(): the
+      // forms themselves are HR's, Management's and their owner's (1 Dec 2026).
+      final data = await _db?.rpc('onboarding_birthdays');
       if (data == null) return [];
       final rows = List<Map<String, dynamic>>.from(data as List);
       final seenEmpIds = <String>{};
@@ -3152,8 +3150,7 @@ class SupabaseService {
         if (empId.isEmpty || !seenEmpIds.add(empId)) continue;
         final name = (row['name'] as String? ?? '').trim();
         if (name.isEmpty) continue;
-        final fd = row['form_data'];
-        final dobRaw = fd is Map ? (fd['date_of_birth'] as String? ?? '') : '';
+        final dobRaw = (row['date_of_birth'] as String?) ?? '';
         final dob = _parseOnboardingDob(dobRaw);
         if (dob == null || dob.month != month) continue;
         result.add({
@@ -4383,6 +4380,16 @@ class SupabaseService {
       _writeFailed('reviewMissingCheckout', e);
       return e.toString();
     }
+  }
+
+  /// Joining forms HR has forwarded and Management has yet to decide.
+  static Future<int> countOnboardingForwarded() async {
+    final rows = await _db!
+        .from('onboarding_forms')
+        .select('id')
+        .eq('status', 'hr_approved')
+        .eq('superseded', false);
+    return (rows as List).length;
   }
 
   static Future<List<Map<String, dynamic>>> fetchCycleReport(
