@@ -4385,6 +4385,16 @@ class SupabaseService {
     }
   }
 
+  /// Joining forms HR has forwarded and Management has yet to decide.
+  static Future<int> countOnboardingForwarded() async {
+    final rows = await _db!
+        .from('onboarding_forms')
+        .select('id')
+        .eq('status', 'hr_approved')
+        .eq('superseded', false);
+    return (rows as List).length;
+  }
+
   static Future<List<Map<String, dynamic>>> fetchCycleReport(
       DateTime cycleEnd, {List<String>? employeeIds}) async {
     try {
