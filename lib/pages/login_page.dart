@@ -49,9 +49,9 @@ class _LoginPageState extends State<LoginPage> {
   // When non-null, this user needs to set their password for the first time
   ({String name, String email})? _pendingUser;
 
-  /// This month's line, set by Management in Settings > Sign-in quotes. The
-  /// built-in line for the month shows until it loads, or if it can't.
-  String _quote = kDefaultSigninQuotes[DateTime.now().month]!;
+  /// The line Management set in Settings > Sign-in quote. The built-in line
+  /// shows until it loads, or if it can't.
+  String _quote = kDefaultSigninQuote;
 
   @override
   void initState() {
@@ -62,7 +62,7 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _loadQuote() async {
     await SupabaseService.awaitReady();
-    final q = await SupabaseService.fetchSigninQuote(DateTime.now().month);
+    final q = await SupabaseService.fetchSigninQuote();
     if (q != null && mounted) setState(() => _quote = q);
   }
 
@@ -370,7 +370,7 @@ class _LoginPageState extends State<LoginPage> {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       Icon(Icons.all_inclusive_rounded, size: compact ? 24 : 30, color: _infinityBlue),
       SizedBox(height: compact ? 12 : 18),
-      // The month's line (Settings > Sign-in quotes).
+      // Management's line (Settings > Sign-in quote).
       ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 380),
         child: Text(_quote,
