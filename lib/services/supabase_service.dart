@@ -4394,14 +4394,14 @@ class SupabaseService {
 
   // ── Sign-in quotes (2 Dec 2026) ─────────────────────────────────────
 
-  /// This month's line for the sign-in screen, or null if it can't be read
-  /// (the screen then shows its built-in line for the month).
-  static Future<String?> fetchSigninQuote(int month) async {
+  /// The sign-in screen's line, or null if it can't be read (the screen then
+  /// shows its built-in line). One line, row 0, until Management changes it.
+  static Future<String?> fetchSigninQuote() async {
     try {
       final row = await _db
           ?.from('signin_quotes')
-          .select('quote')
-          .eq('month', month)
+          .select('quote, updated_by, updated_at')
+          .eq('month', 0)
           .maybeSingle();
       final q = (row?['quote'] as String?)?.trim();
       return (q == null || q.isEmpty) ? null : q;
@@ -4410,23 +4410,20 @@ class SupabaseService {
     }
   }
 
-  static Future<List<Map<String, dynamic>>> fetchSigninQuotes() async {
-    final rows = await _db!.from('signin_quotes').select().order('month');
-    return List<Map<String, dynamic>>.from(rows);
+  static Future<Map<String, dynamic>?> fetchSigninQuoteRow() async {
+    final row = await _db!.from('signin_quotes').select().eq('month', 0).maybeSingle();
+    return row == null ? null : Map<String, dynamic>.from(row);
   }
 
   /// Management only. Returns an error message, or null when saved.
-  static Future<String?> saveSigninQuotes(Map<int, String> quotes) async {
+  static Future<String?> saveSigninQuote(String quote) async {
     try {
-      await _db!.from('signin_quotes').upsert([
-        for (final e in quotes.entries)
-          {
-            'month': e.key,
-            'quote': e.value.trim(),
-            'updated_by': UserSession.name,
-            'updated_at': DateTime.now().toUtc().toIso8601String(),
-          }
-      ], onConflict: 'month');
+      await _db!.from('signin_quotes').upsert({
+        'month': 0,
+        'quote': quote.trim(),
+        'updated_by': UserSession.name,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'month');
       logAuditEvent('signin_quotes_saved', targetType: 'signin_quotes', targetId: 'all');
       return null;
     } catch (e) {
