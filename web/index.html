@@ -84,24 +84,34 @@
     (function () {
       var deferred = null;
       var bar = document.getElementById('installBar');
+      var wanted = false;
+      // Not on the sign-in screen and other pages without the app's menu:
+      // raised to clear the menu, it covered the password box and Sign In
+      // there (2 Dec 2026). It appears once the person is inside the app.
+      function onPublicPage() {
+        return /#\/(login|set-password|reset-password|onboarding-form|candidate-application|pre-offer)/
+          .test(location.hash) || location.hash === '' || location.hash === '#/';
+      }
+      function refresh() { bar.style.display = (wanted && !onPublicPage()) ? 'flex' : 'none'; }
+      window.addEventListener('hashchange', refresh);
       // Dismissal is remembered so the bar does not nag on every visit.
       if (localStorage.getItem('installDismissed') === '1') return;
       window.addEventListener('beforeinstallprompt', function (e) {
         e.preventDefault();
         deferred = e;
-        bar.style.display = 'flex';
+        wanted = true; refresh();
       });
       document.getElementById('installYes').addEventListener('click', function () {
-        bar.style.display = 'none';
+        wanted = false; refresh();
         if (deferred) { deferred.prompt(); deferred = null; }
       });
       document.getElementById('installNo').addEventListener('click', function () {
-        bar.style.display = 'none';
+        wanted = false; refresh();
         localStorage.setItem('installDismissed', '1');
       });
       // Already installed: nothing to offer.
       window.addEventListener('appinstalled', function () {
-        bar.style.display = 'none';
+        wanted = false; refresh();
         localStorage.setItem('installDismissed', '1');
       });
 
@@ -118,7 +128,7 @@
           'Tap Share, then "Add to Home Screen" — fewer camera problems';
         document.getElementById('installYes').style.display = 'none';
         document.getElementById('installNo').textContent = 'Got it';
-        bar.style.display = 'flex';
+        wanted = true; refresh();
       }
     })();
   </script>

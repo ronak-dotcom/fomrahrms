@@ -4392,6 +4392,49 @@ class SupabaseService {
     return (rows as List).length;
   }
 
+  // ── Sign-in quotes (2 Dec 2026) ─────────────────────────────────────
+
+  /// This month's line for the sign-in screen, or null if it can't be read
+  /// (the screen then shows its built-in line for the month).
+  static Future<String?> fetchSigninQuote(int month) async {
+    try {
+      final row = await _db
+          ?.from('signin_quotes')
+          .select('quote')
+          .eq('month', month)
+          .maybeSingle();
+      final q = (row?['quote'] as String?)?.trim();
+      return (q == null || q.isEmpty) ? null : q;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchSigninQuotes() async {
+    final rows = await _db!.from('signin_quotes').select().order('month');
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  /// Management only. Returns an error message, or null when saved.
+  static Future<String?> saveSigninQuotes(Map<int, String> quotes) async {
+    try {
+      await _db!.from('signin_quotes').upsert([
+        for (final e in quotes.entries)
+          {
+            'month': e.key,
+            'quote': e.value.trim(),
+            'updated_by': UserSession.name,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          }
+      ], onConflict: 'month');
+      logAuditEvent('signin_quotes_saved', targetType: 'signin_quotes', targetId: 'all');
+      return null;
+    } catch (e) {
+      _writeFailed('saveSigninQuotes', e);
+      return e.toString();
+    }
+  }
+
   static Future<List<Map<String, dynamic>>> fetchCycleReport(
       DateTime cycleEnd, {List<String>? employeeIds}) async {
     try {
