@@ -105,6 +105,7 @@ import 'pages/staff/staff_profile_page.dart';
 import 'pages/exits_page.dart';
 import 'pages/joiner_attendance_page.dart';
 import 'pages/hr_changes_page.dart';
+import 'pages/signin_quotes_page.dart';
 import 'pages/attendance_fixes_page.dart';
 import 'services/hr_change_watcher.dart';
 import 'constants/org_lists.dart';
@@ -637,6 +638,7 @@ final _router = GoRouter(
         GoRoute(path: '/management/administration',         builder: (_, __) => const AdministrationPage()),
         GoRoute(path: '/management/app-health',             builder: (_, __) => const AppHealthPage()),
         GoRoute(path: '/management/settings',               builder: (_, __) => const SettingsPage()),
+        GoRoute(path: '/management/signin-quotes',          builder: (_, __) => const SigninQuotesPage()),
         // Location history is Management-only by placement here. The view
         // underneath has security_invoker on, so RLS applies regardless — an
         // employee reaching it would see only their own movements.

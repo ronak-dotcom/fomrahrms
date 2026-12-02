@@ -59,7 +59,8 @@ const _sections = <SectionSpec>[
   SectionSpec('Settings', Icons.settings_rounded, [
     SectionTab('General', '/management/settings', title: 'Settings',
         alsoMatches: ['/management/edit-leave-form', '/management/edit-form',
-            '/management/edit-onboarding-form', '/management/edit-maintenance-form']),
+            '/management/edit-onboarding-form', '/management/edit-maintenance-form',
+            '/management/signin-quotes']),
     SectionTab('Administration', '/management/administration', title: 'Administration'),
     SectionTab('Offices', '/management/location-management', title: 'Office locations'),
     SectionTab('App health', '/management/app-health', title: 'App health'),

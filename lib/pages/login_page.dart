@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../constants/signin_quotes.dart';
 import '../models/user_session.dart';
 import '../models/app_user.dart';
 import '../models/language_notifier.dart';
@@ -48,10 +49,21 @@ class _LoginPageState extends State<LoginPage> {
   // When non-null, this user needs to set their password for the first time
   ({String name, String email})? _pendingUser;
 
+  /// This month's line, set by Management in Settings > Sign-in quotes. The
+  /// built-in line for the month shows until it loads, or if it can't.
+  String _quote = kDefaultSigninQuotes[DateTime.now().month]!;
+
   @override
   void initState() {
     super.initState();
     _error = widget.flashMessage;
+    _loadQuote();
+  }
+
+  Future<void> _loadQuote() async {
+    await SupabaseService.awaitReady();
+    final q = await SupabaseService.fetchSigninQuote(DateTime.now().month);
+    if (q != null && mounted) setState(() => _quote = q);
   }
 
   @override
@@ -358,21 +370,17 @@ class _LoginPageState extends State<LoginPage> {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       Icon(Icons.all_inclusive_rounded, size: compact ? 24 : 30, color: _infinityBlue),
       SizedBox(height: compact ? 12 : 18),
-      Text('YOU ARE NOT THE BODY, YOU ARE NOT THE MIND,',
-          textAlign: TextAlign.center,
-          style: GoogleFonts.inter(
-              fontSize: compact ? 9.5 : 11,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1.1,
-              color: _textMuted)),
-      const SizedBox(height: 4),
-      Text('YOU ARE INFINITY ITSELF.',
-          textAlign: TextAlign.center,
-          style: GoogleFonts.inter(
-              fontSize: compact ? 11.5 : 13,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.0,
-              color: _textDark)),
+      // The month's line (Settings > Sign-in quotes).
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380),
+        child: Text(_quote,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+                fontSize: compact ? 13 : 15,
+                fontWeight: FontWeight.w600,
+                height: 1.4,
+                color: _textDark)),
+      ),
       SizedBox(height: compact ? 14 : 18),
       Container(width: 36, height: 2, color: _infinityBlue.withValues(alpha: 0.7)),
       SizedBox(height: compact ? 20 : 28),

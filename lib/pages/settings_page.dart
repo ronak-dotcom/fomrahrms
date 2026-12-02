@@ -43,6 +43,12 @@ class SettingsPage extends StatelessWidget {
       icon: Icons.build_circle_rounded,
       route: '/management/edit-maintenance-form',
     ),
+    (
+      label: 'Sign-in Quotes',
+      hint: 'The line on the sign-in screen, one per month',
+      icon: Icons.format_quote_rounded,
+      route: '/management/signin-quotes',
+    ),
   ];
 
   @override
@@ -82,7 +88,7 @@ class SettingsPage extends StatelessWidget {
 
           if (showForms) ...[
             Text(
-              'Forms',
+              'Forms & sign-in screen',
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
@@ -91,8 +97,8 @@ class SettingsPage extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Edit the questions each form asks. Changes take effect for '
-              'everyone who fills the form in afterwards.',
+              'Edit the questions each form asks, and the monthly line on the '
+              'sign-in screen. Changes apply to everyone.',
               style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
             ),
             const SizedBox(height: 10),
