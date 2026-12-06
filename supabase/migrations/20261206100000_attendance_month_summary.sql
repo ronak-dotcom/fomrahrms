@@ -130,7 +130,8 @@ end;
 $$;
 
 -- One row per person for the cycle.
-create or replace function public.attendance_month_summary(p_cycle_end date)
+drop function if exists public.attendance_month_summary(date);
+create function public.attendance_month_summary(p_cycle_end date)
 returns table(
   employee_id text, employee_name text, department text,
   working_days integer, days_worked numeric, payable_days numeric, days_lost numeric,
@@ -140,7 +141,8 @@ returns table(
   half_days integer,
   cl_used numeric, ml_used numeric, el_used numeric, comp_off_used numeric, unpaid_leave numeric,
   absent_days numeric,
-  late_dates jsonb, permission_dates jsonb, half_day_dates jsonb, leave_dates jsonb)
+  late_dates jsonb, permission_dates jsonb, half_day_dates jsonb, leave_dates jsonb,
+  days_adjustment numeric, days_adjustment_reason text, days_adjustment_pending numeric)
 language plpgsql
 stable
 security definer
@@ -168,9 +170,19 @@ begin
          s.halfs,
          f.cl_used, f.ml_used, f.el_used, f.comp_off_used, f.leave_lop,
          s.absent,
-         s.late_dates, s.perm_dates, s.half_dates, s.leave_dates
+         s.late_dates, s.perm_dates, s.half_dates, s.leave_dates,
+         adj.lop_days, adj.reason, (cr.new_row->>'lop_days')::numeric
     from r
     left join f on f.employee_id = r.employee_code
+    left join public.payroll_day_adjustments adj
+      on adj.employee_id = r.employee_code
+     and adj.cycle_label = public.attendance_cycle_label(public.attendance_cycle_end(p_cycle_end))
+    left join lateral (
+      select c.new_row from public.change_requests c
+       where c.status = 'pending' and c.table_name = 'payroll_day_adjustments'
+         and c.row_key->>'employee_id' = r.employee_code
+         and c.row_key->>'cycle_label' = public.attendance_cycle_label(public.attendance_cycle_end(p_cycle_end))
+       order by c.requested_at desc limit 1) cr on true
     cross join lateral (
       select count(*) filter (where dd.late_minutes is not null)::int as lates,
              count(*) filter (where dd.late_treatment = 'free')::int as lates_free,

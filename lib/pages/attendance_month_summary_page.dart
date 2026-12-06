@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import 'package:go_router/go_router.dart';
+
+import '../models/user_session.dart';
+import '../services/attendance_month_export.dart';
 import '../services/supabase_service.dart';
+import '../utils/file_export.dart';
 import '../theme/app_theme.dart';
 import '../theme/mobile_ui.dart';
 import '../utils/attendance_cycle.dart';
@@ -99,6 +104,33 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
     return '${_mon[_cycleEnd.month - 1]} ${_cycleEnd.year} cycle · ${_dm(s)} – ${_dm(_cycleEnd)}';
   }
 
+  bool _exporting = false;
+
+  /// Summary and every person's day by day, freshly read.
+  Future<void> _download() async {
+    setState(() => _exporting = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final rows = await SupabaseService.fetchMonthSummary(_cycleEnd);
+      final days = <String, List<Map<String, dynamic>>>{};
+      for (final r in rows) {
+        final id = '${r['employee_id']}';
+        days[id] = await SupabaseService.fetchAttendanceDayDetail(id, _cycleEnd);
+      }
+      final bytes = AttendanceMonthExport.build(summary: rows, days: days, cycleTitle: _cycleTitle);
+      final name = AttendanceMonthExport.fileName(_cycleEnd);
+      await exportBytes(name, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      SupabaseService.logAuditEvent('attendance_month_summary_downloaded',
+          targetType: 'attendance', targetId: attendanceCycleLabel(_cycleEnd));
+      messenger.showSnackBar(SnackBar(content: Text('$name downloaded.')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+          backgroundColor: _lop,
+          content: Text('Could not make the file: ${e is PostgrestException ? e.message : e}')));
+    }
+    if (mounted) setState(() => _exporting = false);
+  }
+
   void _open(Map<String, dynamic> r, bool wide) {
     if (wide) {
       setState(() => _selected = r);
@@ -116,7 +148,7 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
         ),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(14),
-          child: _PersonDetail(row: r, cycleEnd: _cycleEnd),
+          child: _PersonDetail(row: r, cycleEnd: _cycleEnd, onChanged: _load),
         ),
       ),
     ));
@@ -142,6 +174,14 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
               icon: const Icon(Icons.chevron_right_rounded),
             ),
             IconButton(tooltip: 'Refresh', onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
+            const SizedBox(width: 4),
+            FilledButton.icon(
+              onPressed: _exporting || _loading || _rows.isEmpty ? null : _download,
+              icon: _exporting
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Icon(Icons.download_rounded, size: 18),
+              label: const Text('Excel'),
+            ),
           ]),
         ],
       );
@@ -197,7 +237,8 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
                     : _PersonDetail(
                         key: ValueKey('${_selected!['employee_id']}-$_cycleEnd'),
                         row: _selected!,
-                        cycleEnd: _cycleEnd),
+                        cycleEnd: _cycleEnd,
+                        onChanged: _load),
               ),
             ),
           ),
@@ -328,7 +369,8 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
 class _PersonDetail extends StatefulWidget {
   final Map<String, dynamic> row;
   final DateTime cycleEnd;
-  const _PersonDetail({super.key, required this.row, required this.cycleEnd});
+  final Future<void> Function() onChanged;
+  const _PersonDetail({super.key, required this.row, required this.cycleEnd, required this.onChanged});
 
   @override
   State<_PersonDetail> createState() => _PersonDetailState();
@@ -346,6 +388,82 @@ class _PersonDetailState extends State<_PersonDetail> {
     }).catchError((Object e) {
       if (mounted) setState(() => _error = '$e');
     });
+  }
+
+  /// Paid/LOP days adjustment for the cycle, the same one as on the salary
+  /// master sheet. HR's waits for Management; Management's applies at once.
+  Future<void> _adjust() async {
+    final r = widget.row;
+    final current = (r['days_adjustment_pending'] ?? r['days_adjustment']) as num?;
+    final ctrl = TextEditingController(text: current == null ? '' : _days(current));
+    final reasonCtrl = TextEditingController(text: (r['days_adjustment_reason'] as String?) ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Adjust days: ${r['employee_name']}'),
+        content: SizedBox(
+          width: 400,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('LOP this cycle: ${r['days_lost'] == null ? '—' : _days(_n(r, 'days_lost'))} day(s).',
+                style: const TextStyle(fontSize: 13)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(signed: true, decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'LOP days to add (e.g. 1) or take off (e.g. -1)',
+                helperText: 'Half days allowed. 0 removes the adjustment.',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: reasonCtrl,
+              decoration: const InputDecoration(labelText: 'Reason', border: OutlineInputBorder()),
+            ),
+            if (!UserSession.isManagement) ...[
+              const SizedBox(height: 8),
+              const Text('This applies once Management approves it.',
+                  style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+            ],
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(UserSession.isManagement ? 'Apply' : 'Send for approval')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final v = double.tryParse(ctrl.text.trim().replaceAll('+', ''));
+    final messenger = ScaffoldMessenger.of(context);
+    if (v == null || (v * 2).roundToDouble() != v * 2 || v.abs() > 31) {
+      messenger.showSnackBar(const SnackBar(
+          backgroundColor: _lop, content: Text('Enter a number of days, in halves (for example 1, 0.5 or -1).')));
+      return;
+    }
+    if (v != 0 && reasonCtrl.text.trim().isEmpty) {
+      messenger.showSnackBar(const SnackBar(backgroundColor: _lop, content: Text('A reason is needed.')));
+      return;
+    }
+    final err = await SupabaseService.savePayrollDayAdjustment(
+      employeeId: '${r['employee_id']}',
+      cycleLabel: attendanceCycleLabel(widget.cycleEnd),
+      lopDays: v,
+      reason: reasonCtrl.text.trim(),
+    );
+    messenger.showSnackBar(SnackBar(
+      backgroundColor: err == null ? null : _lop,
+      content: Text(err != null
+          ? 'Could not save: $err'
+          : UserSession.isManagement
+              ? 'Applied.'
+              : 'Sent to Management. Pay changes once they approve.'),
+    ));
+    if (err == null) await widget.onChanged();
   }
 
   static Color _dayColor(Map<String, dynamic> d) {
@@ -430,6 +548,32 @@ class _PersonDetailState extends State<_PersonDetail> {
       Text('${r['employee_name']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
       Text('${r['employee_id']} · ${r['department'] ?? ''}',
           style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 6, children: [
+        OutlinedButton.icon(
+          onPressed: r['days_lost'] == null ? null : _adjust,
+          icon: const Icon(Icons.tune_rounded, size: 16),
+          label: const Text('Adjust days'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => context.go(UserSession.role == UserRole.management ? '/management/late-review' : '/late-review'),
+          icon: const Icon(Icons.schedule_rounded, size: 16),
+          label: const Text('Late review'),
+        ),
+      ]),
+      if (r['days_adjustment'] != null || r['days_adjustment_pending'] != null) ...[
+        const SizedBox(height: 6),
+        Text(
+          [
+            if (r['days_adjustment'] != null)
+              'Adjusted ${_n(r, 'days_adjustment') > 0 ? '+' : ''}${_days(_n(r, 'days_adjustment'))} LOP day(s)'
+                  '${(r['days_adjustment_reason'] as String? ?? '').isNotEmpty ? ' · ${r['days_adjustment_reason']}' : ''}',
+            if (r['days_adjustment_pending'] != null)
+              'Waiting for Management: ${_n(r, 'days_adjustment_pending') > 0 ? '+' : ''}${_days(_n(r, 'days_adjustment_pending'))}',
+          ].join('\n'),
+          style: const TextStyle(fontSize: 12, color: _late),
+        ),
+      ],
       const SizedBox(height: 10),
       Row(children: [
         for (final (v, l, c) in [
