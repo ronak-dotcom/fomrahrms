@@ -26,6 +26,7 @@ List<SectionSpec> get _sections => [
       const SectionSpec('Attendance', Icons.schedule_rounded, [
         SectionTab('Records', '/attendance-management', title: 'Attendance records'),
         SectionTab('Date range', '/attendance-range', title: 'Attendance by date range'),
+        SectionTab('Month summary', '/attendance-month-summary', title: 'Month summary'),
         SectionTab('Leave', '/leave-management', title: 'Leave records'),
         SectionTab('New joiners', '/joiner-attendance', title: 'New joiners: days before the account opened'),
         SectionTab('Fixes', '/hr/missing-checkouts', title: 'Missing check-outs & added days'),
