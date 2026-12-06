@@ -4432,6 +4432,25 @@ class SupabaseService {
     }
   }
 
+  // ── Attendance month summary (6 Dec 2026; HR and Management) ────────
+
+  static String _isoDay(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// One row per person for the cycle ending [cycleEnd]: days worked, lates
+  /// and how each was adjusted, permissions, half days, leave, LOP.
+  static Future<List<Map<String, dynamic>>> fetchMonthSummary(DateTime cycleEnd) async {
+    final rows = await _db!.rpc('attendance_month_summary', params: {'p_cycle_end': _isoDay(cycleEnd)});
+    return List<Map<String, dynamic>>.from(rows as List);
+  }
+
+  /// One row per day of the cycle for one person.
+  static Future<List<Map<String, dynamic>>> fetchAttendanceDayDetail(String employeeId, DateTime cycleEnd) async {
+    final rows = await _db!.rpc('attendance_day_detail',
+        params: {'p_employee_id': employeeId, 'p_cycle_end': _isoDay(cycleEnd)});
+    return List<Map<String, dynamic>>.from(rows as List);
+  }
+
   static Future<List<Map<String, dynamic>>> fetchCycleReport(
       DateTime cycleEnd, {List<String>? employeeIds}) async {
     try {

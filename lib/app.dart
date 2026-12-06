@@ -106,6 +106,7 @@ import 'pages/exits_page.dart';
 import 'pages/joiner_attendance_page.dart';
 import 'pages/hr_changes_page.dart';
 import 'pages/signin_quotes_page.dart';
+import 'pages/attendance_month_summary_page.dart';
 import 'pages/attendance_fixes_page.dart';
 import 'services/hr_change_watcher.dart';
 import 'constants/org_lists.dart';
@@ -386,6 +387,7 @@ final _router = GoRouter(
         GoRoute(path: '/hr/approvals',              builder: (_, __) => const ApprovalsPage()),
         GoRoute(path: '/late-review',               builder: (_, __) => const LateReviewPage()),
         GoRoute(path: '/attendance-range',          builder: (_, __) => const AttendanceRangePage()),
+        GoRoute(path: '/attendance-month-summary',  builder: (_, __) => const AttendanceMonthSummaryPage()),
         GoRoute(path: '/hr/interview-review',       builder: (_, __) => const ManagerInterviewReviewPage()),
         GoRoute(path: '/hr/appraisal',               builder: (_, __) =>
             const EmployeeAppraisalRequestPage(formRoute: '/hr/appraisal/form')),
@@ -632,6 +634,7 @@ final _router = GoRouter(
         GoRoute(path: '/management/late-review',            builder: (_, __) => const LateReviewPage()),
         GoRoute(path: '/management/hr-changes',             builder: (_, __) => const HrChangesPage(forManagement: true)),
         GoRoute(path: '/management/attendance-range',       builder: (_, __) => const AttendanceRangePage()),
+        GoRoute(path: '/management/attendance-month-summary', builder: (_, __) => const AttendanceMonthSummaryPage()),
         GoRoute(path: '/management/salary-approvals',       builder: (_, __) => const SalaryApprovalsPage()),
         GoRoute(path: '/management/notifications',          builder: (_, __) => const NotificationsPage()),
         GoRoute(path: '/management/reports-analytics',      builder: (_, __) => const ReportsAnalyticsPage()),

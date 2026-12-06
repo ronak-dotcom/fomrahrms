@@ -35,6 +35,7 @@ const _sections = <SectionSpec>[
     SectionTab('Records', '/management/attendance-management', title: 'Attendance records',
         alsoMatches: ['/management/attendance/employee-attendance-calendar']),
     SectionTab('Date range', '/management/attendance-range', title: 'Attendance by date range'),
+    SectionTab('Month summary', '/management/attendance-month-summary', title: 'Month summary'),
     SectionTab('Leave', '/management/leave-management', title: 'Leave records',
         alsoMatches: ['/management/leave/employee-records', '/management/leave/overview']),
     SectionTab('Late coming', '/management/attendance/late-coming', title: 'Late coming'),
