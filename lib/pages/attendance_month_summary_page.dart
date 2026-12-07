@@ -134,6 +134,37 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
   void _open(Map<String, dynamic> r, bool wide) {
     if (wide) {
       setState(() => _selected = r);
+      // A wide window: the calendar needs the room to show each day's details.
+      showDialog<void>(
+        context: context,
+        builder: (ctx) {
+          final w = MediaQuery.of(ctx).size.width;
+          return Dialog(
+            insetPadding: const EdgeInsets.all(24),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: SizedBox(
+              width: w > 1100 ? 1040 : w - 48,
+              child: Stack(children: [
+                SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
+                  child: _PersonDetail(row: r, cycleEnd: _cycleEnd, onChanged: _load, big: true),
+                ),
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ),
+              ]),
+            ),
+          );
+        },
+      ).then((_) {
+        if (mounted) setState(() => _selected = null);
+      });
       return;
     }
     Navigator.of(context).push(MaterialPageRoute(
@@ -206,7 +237,7 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
           const Text(
             'Lates: the first 3 each cycle are free; then each takes 30 minutes from the 2-hour '
             'permission allowance; once that is used up, each late is half a day unpaid. '
-            'Totals are the payroll figures.',
+            'Totals are the payroll figures. Click a person for their calendar.',
             style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
           ),
         ]),
@@ -218,32 +249,7 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
           child: ListView(padding: const EdgeInsets.all(14), children: [list]),
         );
       }
-      return Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: SingleChildScrollView(child: list)),
-          const SizedBox(width: 16),
-          SizedBox(
-            width: 360,
-            child: SingleChildScrollView(
-              child: MCard(
-                child: _selected == null
-                    ? const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 30),
-                        child: Center(
-                            child: Text('Click a person to see their days.',
-                                style: TextStyle(color: AppTheme.textSecondary))),
-                      )
-                    : _PersonDetail(
-                        key: ValueKey('${_selected!['employee_id']}-$_cycleEnd'),
-                        row: _selected!,
-                        cycleEnd: _cycleEnd,
-                        onChanged: _load),
-              ),
-            ),
-          ),
-        ]),
-      );
+      return SingleChildScrollView(padding: const EdgeInsets.all(18), child: list);
     });
   }
 
@@ -370,7 +376,11 @@ class _PersonDetail extends StatefulWidget {
   final Map<String, dynamic> row;
   final DateTime cycleEnd;
   final Future<void> Function() onChanged;
-  const _PersonDetail({super.key, required this.row, required this.cycleEnd, required this.onChanged});
+  /// Desktop window: each day's details inside the calendar. Otherwise
+  /// (phones) the calendar shows colours, and tapping a day shows its details.
+  final bool big;
+  const _PersonDetail(
+      {required this.row, required this.cycleEnd, required this.onChanged, this.big = false});
 
   @override
   State<_PersonDetail> createState() => _PersonDetailState();
@@ -464,18 +474,6 @@ class _PersonDetailState extends State<_PersonDetail> {
               : 'Sent to Management. Pay changes once they approve.'),
     ));
     if (err == null) await widget.onChanged();
-  }
-
-  static Color _dayColor(Map<String, dynamic> d) {
-    final t = d['day_type'] as String? ?? '';
-    if (t == 'off' || t == 'holiday') return const Color(0xFFF1F5F9);
-    if (t == 'not_employed' || t == 'upcoming') return Colors.white;
-    if (_n(d, 'lop') > 0) return const Color(0xFFFEE2E2);
-    if (d['half_day'] == true) return const Color(0xFFEDE9FE);
-    if (t == 'leave') return const Color(0xFFDBEAFE);
-    if (d['late_minutes'] != null) return const Color(0xFFFEF3C7);
-    if (t == 'present' || t == 'on_duty') return const Color(0xFFDCFCE7);
-    return Colors.white;
   }
 
   Widget _pill(String t, Color c) => Container(
@@ -594,10 +592,10 @@ class _PersonDetailState extends State<_PersonDetail> {
             ),
           ),
       ]),
-      if (days != null) ...[
-        const SizedBox(height: 12),
-        _calendar(days),
-      ],
+      const SizedBox(height: 12),
+      if (_error != null) Text('Could not load the days: $_error', style: const TextStyle(color: _lop)),
+      if (days == null && _error == null) const Padding(padding: EdgeInsets.all(12), child: LinearProgressIndicator()),
+      if (days != null) _calendar(days),
       _head('Late arrivals (${_n(r, 'lates')})'),
       if (lates.isEmpty) _line('None', ''),
       if (lates.any((x) => x['how'] == 'free'))
@@ -624,83 +622,306 @@ class _PersonDetailState extends State<_PersonDetail> {
         _line(_dateList(days == null ? const [] : days.where((d) => d['day_type'] == 'absent').map((d) => _d(d['day'])!)),
             '${_days(_n(r, 'absent_days'))} day(s) unpaid', c: _lop),
       ],
-      _head('Day by day'),
-      if (_error != null) Text('Could not load the days: $_error', style: const TextStyle(color: _lop)),
-      if (days == null && _error == null) const Padding(padding: EdgeInsets.all(12), child: LinearProgressIndicator()),
-      if (days != null)
-        for (final d in days.where((d) => !['not_employed', 'upcoming'].contains(d['day_type'])))
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 7),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: const BorderSide(color: MobileUi.line),
-                left: BorderSide(
-                    color: _n(d, 'lop') > 0 ? _lop : (d['half_day'] == true ? _half : Colors.transparent), width: 3),
-              ),
-            ),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(
-                width: 52,
-                child: Column(children: [
-                  Text('${_d(d['day'])!.day}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                  Text('${d['weekday']}', style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
-                ]),
-              ),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (d['check_in'] != null)
-                    Text('${d['check_in']} – ${d['check_out'] ?? '…'}', style: const TextStyle(fontSize: 12.5)),
-                  Wrap(children: _tags(d)),
-                ]),
-              ),
-            ]),
-          ),
     ]);
   }
 
+  // ── Calendar (7 Dec 2026): stronger colours, CL / ML / EL / sandwich apart,
+  // half days in two colours, and each day's details inside the day.
+
+  static const _cPresent = Color(0xFFBBF7D0);
+  static const _cLate = Color(0xFFFDE68A);
+  static const _cLop = Color(0xFFFCA5A5);
+  static const _cAbsent = Color(0xFFF87171);
+  static const _cCL = Color(0xFF93C5FD);
+  static const _cML = Color(0xFFF9A8D4);
+  static const _cEL = Color(0xFF5EEAD4);
+  static const _cComp = Color(0xFFC4B5FD);
+  static const _cSandwich = Color(0xFFFDBA74);
+  static const _cOff = Color(0xFFE5E7EB);
+  static const _cHoliday = Color(0xFFD1D5DB);
+
+  static const _kLate = Color(0xFFB45309);
+  static const _kPerm = Color(0xFF0E7490);
+  static const _kLop = Color(0xFFB91C1C);
+  static const _kCL = Color(0xFF1D4ED8);
+  static const _kML = Color(0xFFBE185D);
+  static const _kEL = Color(0xFF0F766E);
+  static const _kComp = Color(0xFF6D28D9);
+  static const _kFree = Color(0xFF15803D);
+  static const _kSandwich = Color(0xFFC2410C);
+
+  static Color _leaveColor(String? bucket) {
+    final b = bucket ?? '';
+    if (b.contains('ML')) return _cML;
+    if (b.contains('EL')) return _cEL;
+    if (b.contains('Comp')) return _cComp;
+    if (b.contains('LOP')) return _cLop;
+    return _cCL;
+  }
+
+  static Color _leaveChip(String? bucket) {
+    final b = bucket ?? '';
+    if (b.contains('ML')) return _kML;
+    if (b.contains('EL')) return _kEL;
+    if (b.contains('Comp')) return _kComp;
+    if (b.contains('LOP')) return _kLop;
+    return _kCL;
+  }
+
+  /// Minutes between "HH:MM" times, or null.
+  static int? _worked(Map d) {
+    int? m(String? t) {
+      final x = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(t ?? '');
+      return x == null ? null : int.parse(x.group(1)!) * 60 + int.parse(x.group(2)!);
+    }
+    final a = m(d['check_in'] as String?), b = m(d['check_out'] as String?);
+    return (a == null || b == null) ? null : b - a;
+  }
+
+  /// Worked a full day (7 hours or more) yet a leave is recorded for it.
+  static bool _needsCheck(Map d) {
+    if (d['leave_bucket'] == null || d['day_type'] != 'present') return false;
+    final w = _worked(d);
+    return w != null && w >= 7 * 60;
+  }
+
+  /// One colour, or two for a half day (top-left / bottom-right).
+  static (Color, Color?) _cellColors(Map<String, dynamic> d) {
+    final t = d['day_type'] as String? ?? '';
+    if (t == 'not_employed') return (const Color(0xFFF9FAFB), null);
+    if (t == 'upcoming') return (Colors.white, null);
+    if (d['sandwich'] == true) return (_cSandwich, null);
+    if (t == 'off') return (_cOff, null);
+    if (t == 'holiday') return (_cHoliday, null);
+    if (t == 'absent') return (_cAbsent, null);
+    final portion = _n(d, 'leave_portion');
+    final leaveLop = _n(d, 'leave_lop');
+    if (t == 'leave') {
+      final c = leaveLop > 0 && leaveLop >= portion ? _cLop : _leaveColor(d['leave_bucket'] as String?);
+      return portion < 1 ? (c, _cLop) : (c, null);
+    }
+    final base = d['late_minutes'] != null ? _cLate : _cPresent;
+    if (d['late_treatment'] == 'half_day_lop') return (base, _cLop);
+    if (d['leave_bucket'] != null && portion < 1) {
+      return (base, leaveLop > 0 ? _cLop : _leaveColor(d['leave_bucket'] as String?));
+    }
+    if (_n(d, 'lop') > 0) return (_cLop, null);
+    return (base, null);
+  }
+
+  Widget _chip(String t, Color c) => Container(
+        margin: const EdgeInsets.only(right: 3, top: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+        decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(5)),
+        child: Text(t, style: const TextStyle(fontSize: 10.5, color: Colors.white, fontWeight: FontWeight.w700)),
+      );
+
+  static String? _kindOf(String? leaveType) {
+    final t = (leaveType ?? '').toLowerCase();
+    if (t.contains('medical') || t.contains('sick')) return 'ML';
+    if (t.contains('earned')) return 'EL';
+    if (t.contains('comp')) return 'Comp off';
+    if (t.contains('casual')) return 'CL';
+    return null;
+  }
+
+  /// Short labels for inside a day.
+  List<Widget> _chips(Map<String, dynamic> d) {
+    final out = <Widget>[];
+    final lm = d['late_minutes'] as num?;
+    if (lm != null) {
+      out.add(_chip('Late ${lm}m', _kLate));
+      switch (d['late_treatment']) {
+        case 'free':
+          out.add(_chip('free', _kFree));
+        case 'permission':
+          out.add(_chip('${d['late_charged_minutes']}m from allowance', _kPerm));
+        case 'half_day_lop':
+          out.add(_chip('½ LOP', _kLop));
+      }
+    } else if (d['late_treatment'] == 'waived') {
+      out.add(_chip('Late waived', _kFree));
+    }
+    if (d['permission_minutes'] != null) {
+      out.add(_chip('Permission ${d['permission_minutes']}m${d['permission_over'] == true ? '*' : ''}', _kPerm));
+    }
+    if (d['leave_bucket'] != null) {
+      final portion = _n(d, 'leave_portion');
+      var b = '${d['leave_bucket']}';
+      // Unpaid leave still says what kind it was (medical, earned, ...).
+      if (b == 'LOP') b = _kindOf(d['leave_type'] as String?) ?? 'LOP';
+      out.add(_chip('${portion < 1 ? '½ ' : ''}$b', _leaveChip(b)));
+      if (_n(d, 'leave_lop') > 0 && b != 'LOP') out.add(_chip('unpaid', _kLop));
+    }
+    if (d['sandwich'] == true) out.add(_chip('Sandwich', _kSandwich));
+    if (d['day_type'] == 'absent') out.add(_chip('Absent · LOP', _kLop));
+    if (d['day_type'] == 'on_duty') out.add(_chip('On duty', _kFree));
+    return out;
+  }
+
+  String _cellText(Map<String, dynamic> d) {
+    final t = d['day_type'] as String? ?? '';
+    if (d['check_in'] != null) return '${d['check_in']}–${d['check_out'] ?? '…'}';
+    if (d['sandwich'] == true) return 'Leave (off day)';
+    return switch (t) {
+      'off' => 'Weekly off',
+      'holiday' => 'Holiday',
+      'absent' => 'No check-in, no leave',
+      'leave' => '${d['leave_type'] ?? 'Leave'}',
+      'on_duty' => 'On duty',
+      'not_employed' => 'Not employed',
+      _ => '',
+    };
+  }
+
+  void _showDay(Map<String, dynamic> d) {
+    final day = _d(d['day'])!;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${d['weekday']}, ${_dm(day)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(_cellText(d), style: const TextStyle(color: AppTheme.textSecondary)),
+          const SizedBox(height: 8),
+          Wrap(children: _tags(d)),
+          if (_needsCheck(d)) ...[
+            const SizedBox(height: 8),
+            const Text('Check: a full day was worked, yet a leave is recorded.',
+                style: TextStyle(color: _kLop, fontWeight: FontWeight.w600)),
+          ],
+        ]),
+      ),
+    );
+  }
+
   Widget _calendar(List<Map<String, dynamic>> days) {
+    final big = widget.big;
     final first = _d(days.first['day'])!;
     final lead = first.weekday - 1; // Monday first
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    Widget cell(Map<String, dynamic> d) {
+      final (c1, c2) = _cellColors(d);
+      final muted = ['off', 'holiday', 'not_employed', 'upcoming'].contains(d['day_type']);
+      final check = _needsCheck(d);
+      return GestureDetector(
+        onTap: big ? null : () => _showDay(d),
+        child: Container(
+          padding: EdgeInsets.all(big ? 7 : 4),
+          decoration: BoxDecoration(
+            color: c2 == null ? c1 : null,
+            gradient: c2 == null
+                ? null
+                : LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [c1, c1, c2, c2],
+                    stops: const [0, 0.5, 0.5, 1]),
+            borderRadius: BorderRadius.circular(big ? 9 : 7),
+            border: Border.all(color: check ? _kLop : Colors.black.withValues(alpha: 0.06), width: check ? 1.5 : 1),
+          ),
+          child: big
+              ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Text('${_d(d['day'])!.day}',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800,
+                            color: muted ? AppTheme.textSecondary : AppTheme.textPrimary)),
+                    const Spacer(),
+                    if (check)
+                      const Text('CHECK', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: _kLop)),
+                  ]),
+                  Text(_cellText(d), maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10.5, color: Color(0xFF374151))),
+                  Wrap(children: _chips(d)),
+                ])
+              : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text('${_d(d['day'])!.day}',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700,
+                          color: muted ? AppTheme.textSecondary : AppTheme.textPrimary)),
+                  if (check)
+                    const Text('!', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: _kLop)),
+                ]),
+        ),
+      );
+    }
+
+    final rows = <Widget>[];
+    final cells = <Widget?>[for (var i = 0; i < lead; i++) null, for (final d in days) cell(d)];
+    for (var i = 0; i < cells.length; i += 7) {
+      rows.add(Padding(
+        padding: EdgeInsets.only(bottom: big ? 6 : 4),
+        child: IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var j = 0; j < 7; j++) ...[
+              if (j > 0) SizedBox(width: big ? 6 : 4),
+              Expanded(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: big ? 82 : 40),
+                  child: (i + j < cells.length ? cells[i + j] : null) ?? const SizedBox(),
+                ),
+              ),
+            ],
+          ]),
+        ),
+      ));
+    }
+
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        for (final w in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
-          Expanded(child: Center(child: Text(w, style: const TextStyle(fontSize: 10.5, color: AppTheme.textSecondary)))),
-      ]),
-      const SizedBox(height: 4),
-      GridView.count(
-        crossAxisCount: 7,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 4,
-        crossAxisSpacing: 4,
-        childAspectRatio: 1.25,
-        children: [
-          for (var i = 0; i < lead; i++) const SizedBox(),
-          for (final d in days)
-            Container(
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: _dayColor(d), borderRadius: BorderRadius.circular(7),
-                  border: Border.all(color: MobileUi.line)),
-              child: Text('${_d(d['day'])!.day}', style: const TextStyle(fontSize: 11.5)),
+        for (final w in names)
+          Expanded(
+            child: Center(
+              child: Text(big ? w : w.substring(0, 1),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
             ),
-        ],
-      ),
+          ),
+      ]),
       const SizedBox(height: 6),
-      Wrap(spacing: 10, runSpacing: 4, children: [
+      ...rows,
+      const SizedBox(height: 6),
+      Wrap(spacing: 12, runSpacing: 6, children: [
         for (final (c, l) in const [
-          (Color(0xFFDCFCE7), 'Present'),
-          (Color(0xFFFEF3C7), 'Late (free / permission)'),
-          (Color(0xFFEDE9FE), 'Half day'),
-          (Color(0xFFDBEAFE), 'Leave'),
-          (Color(0xFFFEE2E2), 'LOP'),
-          (Color(0xFFF1F5F9), 'Off / holiday'),
+          (_cPresent, 'Present'),
+          (_cLate, 'Late (free / permission)'),
+          (_cLop, 'LOP (½ or full)'),
+          (_cAbsent, 'Absent'),
+          (_cCL, 'CL'),
+          (_cML, 'ML'),
+          (_cEL, 'EL'),
+          (_cComp, 'Comp off'),
+          (_cSandwich, 'Sandwich'),
+          (_cOff, 'Weekly off'),
+          (_cHoliday, 'Holiday'),
         ])
           Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 10, height: 10, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2))),
-            const SizedBox(width: 4),
-            Text(l, style: const TextStyle(fontSize: 10.5, color: AppTheme.textSecondary)),
+            Container(width: 13, height: 13, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
+            const SizedBox(width: 5),
+            Text(l, style: const TextStyle(fontSize: 11.5, color: Color(0xFF374151))),
           ]),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 13,
+            height: 13,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(3),
+              gradient: const LinearGradient(
+                  colors: [_cLate, _cLate, _cCL, _cCL], stops: [0, 0.5, 0.5, 1],
+                  begin: Alignment.topLeft, end: Alignment.bottomRight),
+            ),
+          ),
+          const SizedBox(width: 5),
+          const Text('Half day (two colours)', style: TextStyle(fontSize: 11.5, color: Color(0xFF374151))),
+        ]),
       ]),
+      const SizedBox(height: 4),
+      Text(
+        '* permission after the 2-hour allowance ran out.  '
+        '${big ? 'CHECK' : '!'} = a full day worked, yet a leave is recorded.'
+        '${big ? '' : '  Tap a day for its details.'}',
+        style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+      ),
     ]);
   }
 }
