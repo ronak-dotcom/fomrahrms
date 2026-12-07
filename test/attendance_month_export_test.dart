@@ -44,7 +44,7 @@ void main() {
     expect(s1, contains('5 Nov (8 min late, ½ day LOP)'));
     expect(s1, contains('30 Oct (½ CL)'));
     expect(s1, contains('Days in cycle'));
-    expect(s1, contains('Paid days'));
+    expect(s1, isNot(contains('Working days')));
     final s2 = files['xl/worksheets/sheet2.xml']!;
     expect(s2, contains('Late 17 min · 30 min permission adjusted · Permission 30 min'));
     expect(AttendanceMonthExport.fileName(DateTime(2026, 11, 25)), 'Attendance_summary_Nov_2026.xlsx');

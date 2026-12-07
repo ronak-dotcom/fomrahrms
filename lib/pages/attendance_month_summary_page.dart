@@ -48,7 +48,9 @@ int _cycleDays(DateTime cycleEnd) =>
         .inDays +
     1;
 
-/// "26.5/31": days paid out of the days in the cycle, or "—" off payroll.
+/// "26.5/31": days counted out of the days in the cycle (less LOP), or "—"
+/// off payroll. The one day count shown (Ronak, 7 Dec 2026: "simple 30 or
+/// 31 days").
 String _paid(Map<String, dynamic> r, DateTime cycleEnd) =>
     r['payable_days'] == null ? '—' : '${_days(_n(r, 'payable_days'))}/${_cycleDays(cycleEnd)}';
 
@@ -251,9 +253,8 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
           const Text(
             'Lates: the first 3 each cycle are free; then each takes 30 minutes from the 2-hour '
             'permission allowance; once that is used up, each late is half a day unpaid. '
-            'Paid days are out of all the days in the cycle (Sundays and holidays are paid); '
-            'worked is out of the working days. Totals are the payroll figures. '
-            'Click a person for their calendar.',
+            'Days: out of the 30 or 31 days in the cycle, Sundays and holidays included, '
+            'less LOP. Totals are the payroll figures. Click a person for their calendar.',
             style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
           ),
         ]),
@@ -327,8 +328,7 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
         showCheckboxColumn: false,
         columns: const [
           DataColumn(label: Text('Employee')),
-          DataColumn(label: Text('Paid\ndays'), numeric: true),
-          DataColumn(label: Text('Worked /\nworking days'), numeric: true),
+          DataColumn(label: Text('Days'), numeric: true),
           DataColumn(label: Text('LOP'), numeric: true),
           DataColumn(label: Text('Late'), numeric: true),
           DataColumn(label: Text('Late adjusted as')),
@@ -355,7 +355,6 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
                   ],
                 )),
                 num(_paid(r, _cycleEnd), bold: true),
-                num('${_days(_n(r, 'days_worked'))}/${_n(r, 'working_days')}', c: AppTheme.textSecondary),
                 num(r['days_lost'] == null ? '—' : _days(_n(r, 'days_lost')),
                     c: _n(r, 'days_lost') > 0 ? _lop : null, bold: true),
                 num('${_n(r, 'lates')}', c: _n(r, 'lates') > 0 ? _late : null, bold: true),
@@ -384,8 +383,7 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
               const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
             ]),
             Text(
-              'Paid ${_paid(r, _cycleEnd).replaceAll('/', ' of ')} · '
-              'Worked ${_days(_n(r, 'days_worked'))} of ${_n(r, 'working_days')} · '
+              'Days ${_paid(r, _cycleEnd).replaceAll('/', ' of ')} · '
               'Late ${_n(r, 'lates')} · LOP ${r['days_lost'] == null ? '—' : _days(_n(r, 'days_lost'))}',
               style: const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
             ),
@@ -599,8 +597,7 @@ class _PersonDetailState extends State<_PersonDetail> {
       const SizedBox(height: 10),
       Row(children: [
         for (final (v, l, c) in [
-          (_paid(r, widget.cycleEnd), 'Paid days', AppTheme.textPrimary),
-          ('${_days(_n(r, 'days_worked'))}/${_n(r, 'working_days')}', 'Worked', AppTheme.textSecondary),
+          (_paid(r, widget.cycleEnd), 'Days', AppTheme.textPrimary),
           ('${_n(r, 'lates')}', 'Late', _late),
           (_days(_n(r, 'cl_used') + _n(r, 'ml_used') + _n(r, 'el_used') + _n(r, 'comp_off_used')), 'Leave', _leave),
           (r['days_lost'] == null ? '—' : _days(_n(r, 'days_lost')), 'LOP', _lop),
