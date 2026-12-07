@@ -4451,6 +4451,39 @@ class SupabaseService {
     return List<Map<String, dynamic>>.from(rows as List);
   }
 
+  /// Change one day from the Month summary calendar. Returns 'applied',
+  /// 'sent' (HR: waits for Management) or throws with the reason.
+  static Future<String> changeAttendanceDay({
+    required String employeeId,
+    required DateTime day,
+    required String action,
+    String? bucket,
+    String portion = 'full',
+    String scope = 'day',
+    required String reason,
+  }) async {
+    final r = await _db!.rpc('change_attendance_day', params: {
+      'p_employee_id': employeeId,
+      'p_day': _isoDay(day),
+      'p_action': action,
+      'p_bucket': bucket,
+      'p_portion': portion,
+      'p_scope': scope,
+      'p_reason': reason,
+    });
+    return '$r';
+  }
+
+  /// CL / ML / EL available for [employeeId] on [day]; empty if unreadable.
+  static Future<Map<String, Map<String, dynamic>>> leaveBalanceOn(String employeeId, DateTime day) async {
+    try {
+      final rows = await _db!.rpc('leave_balance', params: {'p_employee_id': employeeId, 'p_date': _isoDay(day)});
+      return {for (final r in List<Map<String, dynamic>>.from(rows as List)) '${r['bucket']}': r};
+    } catch (_) {
+      return {};
+    }
+  }
+
   static Future<List<Map<String, dynamic>>> fetchCycleReport(
       DateTime cycleEnd, {List<String>? employeeIds}) async {
     try {
