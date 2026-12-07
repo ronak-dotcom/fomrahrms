@@ -650,7 +650,10 @@ final _router = GoRouter(
         GoRoute(path: '/management/my-attendance',               builder: (_, __) => const MyAttendancePage(checkInRoute: '/management/attendance/check-in-out')),
         GoRoute(path: '/management/attendance/check-in-out',     builder: (_, __) => const EmployeeAttendancePage()),
         GoRoute(path: '/management/my-leave',               builder: (_, __) => const EmployeeLeavePage()),
-        GoRoute(path: '/management/attendance-leaves',       builder: (_, __) => const MyAttendanceAndLeavePage(checkInRoute: '/management/attendance/check-in-out')),
+        // leavePrefix: without it the leave buttons pointed at /employee/...,
+        // which Management can't open (7 Dec 2026: "Ronak doesn't have a leave
+        // option").
+        GoRoute(path: '/management/attendance-leaves',       builder: (_, __) => const MyAttendanceAndLeavePage(checkInRoute: '/management/attendance/check-in-out', leavePrefix: '/management')),
         GoRoute(path: '/management/my-tasks',               builder: (_, state) =>
             MyTasksPage(initialStatus: taskStatusFromName(state.uri.queryParameters['status']))),
         GoRoute(path: '/management/my-payslips',            builder: (_, __) => const MyPayslipsPage()),

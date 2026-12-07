@@ -816,9 +816,249 @@ class _PersonDetailState extends State<_PersonDetail> {
             const Text('Check: a full day was worked, yet a leave is recorded.',
                 style: TextStyle(color: _kLop, fontWeight: FontWeight.w600)),
           ],
+          if (_changeable(d)) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  _change(d);
+                },
+                icon: const Icon(Icons.edit_calendar_rounded, size: 18),
+                label: const Text('Change this day'),
+              ),
+            ),
+          ],
         ]),
       ),
     );
+  }
+
+  // ── Change this day (7 Dec 2026) ────────────────────────────────────
+  // HR and Management can count a day differently: an absent day as leave
+  // or on duty, a late waived, an unpaid leave paid (or the other way), a
+  // leave from another balance. change_attendance_day() does it; HR's
+  // change waits for Management.
+
+  static bool _changeable(Map d) {
+    final t = d['day_type'] as String? ?? '';
+    return t == 'absent' || d['late_minutes'] != null || d['leave_bucket'] != null;
+  }
+
+  /// The choices for this day: (action, bucket, label, needs portion).
+  List<(String, String?, String, bool)> _choices(Map<String, dynamic> d) {
+    final out = <(String, String?, String, bool)>[];
+    final t = d['day_type'] as String? ?? '';
+    if (t == 'absent') {
+      for (final (b, l) in const [('CL', 'CL'), ('ML', 'ML'), ('EL', 'EL'), ('COMP', 'Comp off')]) {
+        out.add(('leave', b, l, true));
+      }
+      out.add(('on_duty', null, 'Present / on duty', false));
+    }
+    if (d['late_minutes'] != null) {
+      out.add(('waive_late', null, 'Waive the late', false));
+      if (d['late_treatment'] == 'half_day_lop' && d['leave_bucket'] == null) {
+        for (final b in const ['CL', 'ML', 'EL']) {
+          out.add(('half_for_late', b, '½ $b instead', false));
+        }
+      }
+    }
+    if (d['leave_bucket'] != null) {
+      final unpaid = _n(d, 'leave_lop') > 0;
+      final current = '${d['leave_bucket']}';
+      for (final b in const ['CL', 'ML', 'EL']) {
+        if (unpaid) {
+          out.add(('leave_paid', b, '$b (paid)', false));
+        } else if (!current.contains(b)) {
+          out.add(('leave_type', b, 'From $b instead', false));
+        }
+      }
+      if (!unpaid) out.add(('leave_unpaid', null, 'Make unpaid', false));
+    }
+    return out;
+  }
+
+  static Color _choiceColor(String action, String? b) => switch (action) {
+        'on_duty' || 'waive_late' => _cPresent,
+        'leave_unpaid' => _cLop,
+        _ => switch (b) { 'ML' => _cML, 'EL' => _cEL, 'COMP' => _cComp, _ => _cCL },
+      };
+
+  String _now(Map<String, dynamic> d) {
+    final parts = <String>[];
+    final t = d['day_type'] as String? ?? '';
+    if (t == 'absent') parts.add('Absent · 1 day LOP');
+    final lm = d['late_minutes'];
+    if (lm != null) {
+      parts.add('Late $lm min · ${switch (d['late_treatment']) {
+        'free' => 'free',
+        'permission' => '${d['late_charged_minutes']} min from allowance',
+        'half_day_lop' => '½ day LOP (allowance used up)',
+        _ => '',
+      }}');
+    }
+    if (d['leave_bucket'] != null) {
+      final b = '${d['leave_bucket']}' == 'LOP' ? (_kindOf(d['leave_type'] as String?) ?? 'Leave') : '${d['leave_bucket']}';
+      parts.add('${_n(d, 'leave_portion') < 1 ? '½ ' : ''}$b${_n(d, 'leave_lop') > 0 ? ' · unpaid' : ' · paid'}');
+    }
+    return parts.join('  ·  ');
+  }
+
+  Future<void> _change(Map<String, dynamic> d) async {
+    final r = widget.row;
+    final day = _d(d['day'])!;
+    final choices = _choices(d);
+    if (choices.isEmpty) return;
+    final balances = await SupabaseService.leaveBalanceOn('${r['employee_id']}', day);
+    if (!mounted) return;
+    String balanceOf(String? b) {
+      if (b == null || b == 'COMP') return '';
+      final x = balances[b];
+      if (x == null) return '';
+      final usable = (x['usable'] as num?) ?? (x['available'] as num?) ?? 0;
+      if (b == 'EL' && usable <= 0) return 'none available';
+      return '${_days(usable)} left${b == 'CL' ? ' this month' : ''}';
+    }
+
+    var picked = choices.first;
+    var portion = 'full';
+    var scope = 'day';
+    final reason = TextEditingController();
+    final isMgmt = UserSession.isManagement;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text('Change ${d['weekday']}, ${_dm(day)}'),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${r['employee_name']} · ${r['employee_id']}${d['check_in'] != null ? ' · in ${d['check_in']}' : ''}',
+                    style: const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary)),
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(10)),
+                  child: Text('Now: ${_now(d)}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                ),
+                const SizedBox(height: 12),
+                const Text('CHANGE TO', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final c in choices)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => setD(() => picked = c),
+                      child: Container(
+                        width: 200,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: identical(c, picked) ? const Color(0xFFEFF6FF) : Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                              color: identical(c, picked) ? const Color(0xFF1D4ED8) : const Color(0xFFE5E7EB), width: 1.5),
+                        ),
+                        child: Row(children: [
+                          Container(width: 12, height: 12,
+                              decoration: BoxDecoration(color: _choiceColor(c.$1, c.$2), borderRadius: BorderRadius.circular(3))),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(c.$3, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                              if (balanceOf(c.$2).isNotEmpty)
+                                Text(balanceOf(c.$2), style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+                            ]),
+                          ),
+                        ]),
+                      ),
+                    ),
+                ]),
+                if (picked.$4) ...[
+                  const SizedBox(height: 12),
+                  const Text('HOW MUCH', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
+                  const SizedBox(height: 6),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'full', label: Text('Full day')),
+                      ButtonSegment(value: 'first', label: Text('First half')),
+                      ButtonSegment(value: 'second', label: Text('Second half')),
+                    ],
+                    selected: {portion},
+                    onSelectionChanged: (v) => setD(() => portion = v.first),
+                  ),
+                ],
+                if (picked.$1 == 'leave_paid' || picked.$1 == 'leave_unpaid') ...[
+                  const SizedBox(height: 12),
+                  const Text('APPLY TO', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
+                  const SizedBox(height: 6),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'day', label: Text('This day')),
+                      ButtonSegment(value: 'leave', label: Text('The whole leave')),
+                    ],
+                    selected: {scope},
+                    onSelectionChanged: (v) => setD(() => scope = v.first),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reason,
+                  maxLines: 2,
+                  decoration: const InputDecoration(labelText: 'Reason', border: OutlineInputBorder()),
+                ),
+                if (!isMgmt) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(8)),
+                    child: const Text('This goes to Management. The day stays as it is until they approve.',
+                        style: TextStyle(fontSize: 12, color: Color(0xFF92400E))),
+                  ),
+                ],
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(isMgmt ? 'Apply' : 'Send for approval')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (reason.text.trim().isEmpty) {
+      messenger.showSnackBar(const SnackBar(backgroundColor: _lop, content: Text('A reason is needed.')));
+      return;
+    }
+    try {
+      final half = picked.$1 == 'half_for_late';
+      final res = await SupabaseService.changeAttendanceDay(
+        employeeId: '${r['employee_id']}',
+        day: day,
+        action: half ? 'leave' : picked.$1,
+        bucket: picked.$2,
+        portion: half ? 'first' : portion,
+        scope: scope,
+        reason: reason.text.trim(),
+      );
+      messenger.showSnackBar(SnackBar(
+          content: Text(res == 'sent'
+              ? 'Sent to Management. ${_dm(day)} changes once they approve.'
+              : '${_dm(day)} changed.')));
+      final fresh = await SupabaseService.fetchAttendanceDayDetail('${r['employee_id']}', widget.cycleEnd);
+      if (mounted) setState(() => _days0 = fresh);
+      await widget.onChanged();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+          backgroundColor: _lop,
+          content: Text('Could not change ${_dm(day)}: ${e is PostgrestException ? e.message : e}')));
+    }
   }
 
   Widget _calendar(List<Map<String, dynamic>> days) {
@@ -831,7 +1071,7 @@ class _PersonDetailState extends State<_PersonDetail> {
       final muted = ['off', 'holiday', 'not_employed', 'upcoming'].contains(d['day_type']);
       final check = _needsCheck(d);
       return GestureDetector(
-        onTap: big ? null : () => _showDay(d),
+        onTap: big ? (_changeable(d) ? () => _change(d) : null) : () => _showDay(d),
         child: Container(
           padding: EdgeInsets.all(big ? 7 : 4),
           decoration: BoxDecoration(
@@ -943,7 +1183,7 @@ class _PersonDetailState extends State<_PersonDetail> {
       Text(
         '* permission after the 2-hour allowance ran out.  '
         '${big ? 'CHECK' : '!'} = a full day worked, yet a leave is recorded.'
-        '${big ? '' : '  Tap a day for its details.'}',
+        '${big ? '  Click a day to change it.' : '  Tap a day for its details and to change it.'}',
         style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
       ),
     ]);
