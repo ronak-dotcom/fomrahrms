@@ -80,6 +80,7 @@ class AttendanceMonthExport {
     required List<Map<String, dynamic>> summary,
     required Map<String, List<Map<String, dynamic>>> days,
     required String cycleTitle,
+    required int cycleDays,
   }) {
     const t = Xlsx.text, n = Xlsx.number, h = Xlsx.header;
     final s = XlsxSheet('Summary')
@@ -88,11 +89,12 @@ class AttendanceMonthExport {
       ..landscape = true;
     s.addRow([XlsxCell('Attendance month summary · $cycleTitle', Xlsx.title)]);
     s.addRow([
-      const XlsxCell('Lates: first 3 free; then 30 min from the 2-hour permission allowance each; '
+      const XlsxCell('Days: out of the days in the cycle, Sundays and holidays included, less LOP. '
+          'Lates: first 3 free; then 30 min from the 2-hour permission allowance each; '
           'then ½ day LOP each. LOP is the payroll figure.', Xlsx.note)
     ]);
     const heads = [
-      'Employee ID', 'Name', 'Department', 'Working days', 'Days worked', 'LOP (payroll)',
+      'Employee ID', 'Name', 'Department', 'Days in cycle', 'Days', 'LOP (payroll)',
       'HR adjustment', 'Lates', 'Free', 'Adjusted (30 min each)', 'Minutes adjusted', '½ day LOP lates',
       'Late dates', 'Permissions', 'Permission minutes', 'Permission dates', 'Half days', 'Half-day dates',
       'CL', 'ML', 'EL', 'Comp off', 'Unpaid leave', 'Absent days', 'Leave dates',
@@ -103,8 +105,8 @@ class AttendanceMonthExport {
         XlsxCell(r['employee_id'], t),
         XlsxCell(r['employee_name'], t),
         XlsxCell(r['department'], t),
-        XlsxCell(_n(r, 'working_days'), n),
-        XlsxCell(_n(r, 'days_worked'), n),
+        XlsxCell(cycleDays, n),
+        XlsxCell(r['payable_days'], n),
         XlsxCell(r['days_lost'], n),
         XlsxCell(r['days_adjustment'], n),
         XlsxCell(_n(r, 'lates'), n),
