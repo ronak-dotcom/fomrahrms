@@ -80,6 +80,7 @@ class AttendanceMonthExport {
     required List<Map<String, dynamic>> summary,
     required Map<String, List<Map<String, dynamic>>> days,
     required String cycleTitle,
+    required int cycleDays,
   }) {
     const t = Xlsx.text, n = Xlsx.number, h = Xlsx.header;
     final s = XlsxSheet('Summary')
@@ -88,11 +89,12 @@ class AttendanceMonthExport {
       ..landscape = true;
     s.addRow([XlsxCell('Attendance month summary · $cycleTitle', Xlsx.title)]);
     s.addRow([
-      const XlsxCell('Lates: first 3 free; then 30 min from the 2-hour permission allowance each; '
+      const XlsxCell('Paid days are out of all the days in the cycle (Sundays and holidays are paid). '
+          'Lates: first 3 free; then 30 min from the 2-hour permission allowance each; '
           'then ½ day LOP each. LOP is the payroll figure.', Xlsx.note)
     ]);
     const heads = [
-      'Employee ID', 'Name', 'Department', 'Working days', 'Days worked', 'LOP (payroll)',
+      'Employee ID', 'Name', 'Department', 'Days in cycle', 'Paid days', 'Working days', 'Days worked', 'LOP (payroll)',
       'HR adjustment', 'Lates', 'Free', 'Adjusted (30 min each)', 'Minutes adjusted', '½ day LOP lates',
       'Late dates', 'Permissions', 'Permission minutes', 'Permission dates', 'Half days', 'Half-day dates',
       'CL', 'ML', 'EL', 'Comp off', 'Unpaid leave', 'Absent days', 'Leave dates',
@@ -103,6 +105,8 @@ class AttendanceMonthExport {
         XlsxCell(r['employee_id'], t),
         XlsxCell(r['employee_name'], t),
         XlsxCell(r['department'], t),
+        XlsxCell(cycleDays, n),
+        XlsxCell(r['payable_days'], n),
         XlsxCell(_n(r, 'working_days'), n),
         XlsxCell(_n(r, 'days_worked'), n),
         XlsxCell(r['days_lost'], n),
@@ -127,7 +131,7 @@ class AttendanceMonthExport {
         XlsxCell(_leaveText(r), t),
       ]);
     }
-    const widths = [11.0, 24.0, 18.0, 9.0, 9.0, 9.0, 10.0, 7.0, 7.0, 11.0, 10.0, 10.0, 60.0, 11.0, 11.0, 40.0,
+    const widths = [11.0, 24.0, 18.0, 9.0, 9.0, 9.0, 9.0, 9.0, 10.0, 7.0, 7.0, 11.0, 10.0, 10.0, 60.0, 11.0, 11.0, 40.0,
       8.0, 40.0, 6.0, 6.0, 6.0, 8.0, 9.0, 9.0, 50.0];
     for (var i = 0; i < widths.length; i++) {
       s.width(i, widths[i]);

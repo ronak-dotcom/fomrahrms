@@ -39,6 +39,19 @@ String _dm(DateTime d) => '${d.day} ${_mon[d.month - 1]}';
 num _n(Map<String, dynamic> r, String k) => (r[k] as num?) ?? 0;
 String _days(num v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
 
+/// Days in the pay cycle ending [cycleEnd] (30 or 31; 28 or 29 once a year).
+/// Salary is per day of the cycle, Sundays and holidays included.
+int _cycleDays(DateTime cycleEnd) =>
+    DateTime.utc(cycleEnd.year, cycleEnd.month, cycleEnd.day)
+        .difference(DateTime.utc(attendanceCycleStart(cycleEnd).year, attendanceCycleStart(cycleEnd).month,
+            attendanceCycleStart(cycleEnd).day))
+        .inDays +
+    1;
+
+/// "26.5/31": days paid out of the days in the cycle, or "—" off payroll.
+String _paid(Map<String, dynamic> r, DateTime cycleEnd) =>
+    r['payable_days'] == null ? '—' : '${_days(_n(r, 'payable_days'))}/${_cycleDays(cycleEnd)}';
+
 /// "26, 27, 29 Oct" or "30 Oct, 3 Nov": a list of dates, grouped by month.
 String _dateList(Iterable<DateTime> ds) {
   final out = <String>[];
@@ -117,7 +130,8 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
         final id = '${r['employee_id']}';
         days[id] = await SupabaseService.fetchAttendanceDayDetail(id, _cycleEnd);
       }
-      final bytes = AttendanceMonthExport.build(summary: rows, days: days, cycleTitle: _cycleTitle);
+      final bytes = AttendanceMonthExport.build(
+          summary: rows, days: days, cycleTitle: _cycleTitle, cycleDays: _cycleDays(_cycleEnd));
       final name = AttendanceMonthExport.fileName(_cycleEnd);
       await exportBytes(name, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       SupabaseService.logAuditEvent('attendance_month_summary_downloaded',
@@ -237,7 +251,9 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
           const Text(
             'Lates: the first 3 each cycle are free; then each takes 30 minutes from the 2-hour '
             'permission allowance; once that is used up, each late is half a day unpaid. '
-            'Totals are the payroll figures. Click a person for their calendar.',
+            'Paid days are out of all the days in the cycle (Sundays and holidays are paid); '
+            'worked is out of the working days. Totals are the payroll figures. '
+            'Click a person for their calendar.',
             style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
           ),
         ]),
@@ -291,9 +307,14 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
 
   Widget _table() {
     const head = TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.textSecondary);
-    DataCell num(String t, {Color? c, bool bold = false}) => DataCell(Align(
-        alignment: Alignment.centerRight,
-        child: Text(t, style: TextStyle(color: c, fontWeight: bold ? FontWeight.w700 : FontWeight.w400))));
+    // A minimum width from the text's length: the column is otherwise sized
+    // before the web font loads, and the wider font then got cut off.
+    DataCell num(String t, {Color? c, bool bold = false}) => DataCell(ConstrainedBox(
+        constraints: BoxConstraints(minWidth: t.length * 8.5 + 6),
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Text(t, softWrap: false, style: TextStyle(color: c, fontWeight: bold ? FontWeight.w700 : FontWeight.w400)),
+        )));
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
@@ -306,7 +327,8 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
         showCheckboxColumn: false,
         columns: const [
           DataColumn(label: Text('Employee')),
-          DataColumn(label: Text('Worked'), numeric: true),
+          DataColumn(label: Text('Paid\ndays'), numeric: true),
+          DataColumn(label: Text('Worked /\nworking days'), numeric: true),
           DataColumn(label: Text('LOP'), numeric: true),
           DataColumn(label: Text('Late'), numeric: true),
           DataColumn(label: Text('Late adjusted as')),
@@ -332,7 +354,8 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
                         style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
                   ],
                 )),
-                num('${_days(_n(r, 'days_worked'))}/${_n(r, 'working_days')}'),
+                num(_paid(r, _cycleEnd), bold: true),
+                num('${_days(_n(r, 'days_worked'))}/${_n(r, 'working_days')}', c: AppTheme.textSecondary),
                 num(r['days_lost'] == null ? '—' : _days(_n(r, 'days_lost')),
                     c: _n(r, 'days_lost') > 0 ? _lop : null, bold: true),
                 num('${_n(r, 'lates')}', c: _n(r, 'lates') > 0 ? _late : null, bold: true),
@@ -361,6 +384,7 @@ class _AttendanceMonthSummaryPageState extends State<AttendanceMonthSummaryPage>
               const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
             ]),
             Text(
+              'Paid ${_paid(r, _cycleEnd).replaceAll('/', ' of ')} · '
               'Worked ${_days(_n(r, 'days_worked'))} of ${_n(r, 'working_days')} · '
               'Late ${_n(r, 'lates')} · LOP ${r['days_lost'] == null ? '—' : _days(_n(r, 'days_lost'))}',
               style: const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
@@ -575,7 +599,8 @@ class _PersonDetailState extends State<_PersonDetail> {
       const SizedBox(height: 10),
       Row(children: [
         for (final (v, l, c) in [
-          (_days(_n(r, 'days_worked')), 'Worked', AppTheme.textPrimary),
+          (_paid(r, widget.cycleEnd), 'Paid days', AppTheme.textPrimary),
+          ('${_days(_n(r, 'days_worked'))}/${_n(r, 'working_days')}', 'Worked', AppTheme.textSecondary),
           ('${_n(r, 'lates')}', 'Late', _late),
           (_days(_n(r, 'cl_used') + _n(r, 'ml_used') + _n(r, 'el_used') + _n(r, 'comp_off_used')), 'Leave', _leave),
           (r['days_lost'] == null ? '—' : _days(_n(r, 'days_lost')), 'LOP', _lop),
@@ -586,7 +611,9 @@ class _PersonDetailState extends State<_PersonDetail> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               decoration: BoxDecoration(color: const Color(0xFFF8FAFD), borderRadius: BorderRadius.circular(10)),
               child: Column(children: [
-                Text(v, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: c)),
+                FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(v, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: c))),
                 Text(l, style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
               ]),
             ),
