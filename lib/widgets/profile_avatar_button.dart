@@ -247,6 +247,7 @@ List<(IconData, String, String)> get _personalLinks => switch (UserSession.role)
       UserRole.management => const [
           (Icons.calendar_month_rounded, 'My attendance & leave', '/management/attendance-leaves'),
           (Icons.account_balance_wallet_rounded, 'My leave balance', '/management/leave/balance'),
+          (Icons.event_available_rounded, 'Apply leave', '/management/leave/apply'),
           (Icons.receipt_long_rounded, 'My payslips', '/management/my-payslips'),
         ],
       UserRole.hr => const [
