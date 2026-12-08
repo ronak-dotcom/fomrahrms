@@ -109,6 +109,8 @@ import 'pages/signin_quotes_page.dart';
 import 'pages/attendance_month_summary_page.dart';
 import 'pages/attendance_fixes_page.dart';
 import 'services/hr_change_watcher.dart';
+import 'services/screen_usage.dart';
+import 'pages/app_usage_page.dart';
 import 'constants/org_lists.dart';
 
 /// Personal, self-service pages — the things an employee does about their own
@@ -641,6 +643,7 @@ final _router = GoRouter(
         GoRoute(path: '/management/administration',         builder: (_, __) => const AdministrationPage()),
         GoRoute(path: '/management/app-health',             builder: (_, __) => const AppHealthPage()),
         GoRoute(path: '/management/settings',               builder: (_, __) => const SettingsPage()),
+        GoRoute(path: '/management/app-usage',              builder: (_, __) => const AppUsagePage()),
         GoRoute(path: '/management/signin-quotes',          builder: (_, __) => const SigninQuotesPage()),
         // Location history is Management-only by placement here. The view
         // underneath has security_invoker on, so RLS applies regardless — an
@@ -703,6 +706,7 @@ class _FomraHrmsAppState extends State<FomraHrmsApp> with WidgetsBindingObserver
   void _onRoute() {
     GpsTrackingService.resumeIfCheckedIn();
     HrChangeWatcher.sync();
+    ScreenUsage.log(_router.routerDelegate.currentConfiguration.uri.path);
   }
 
   @override
@@ -711,6 +715,7 @@ class _FomraHrmsAppState extends State<FomraHrmsApp> with WidgetsBindingObserver
       GpsTrackingService.resumeIfCheckedIn();
     } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       GpsTrackingService.flushNow();
+      ScreenUsage.flush();
     }
   }
 

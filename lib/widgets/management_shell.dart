@@ -56,6 +56,7 @@ const _sections = <SectionSpec>[
   ]),
   SectionSpec('Reports', Icons.bar_chart_rounded, [
     SectionTab('Reports', '/management/reports-analytics', title: 'Reports'),
+    SectionTab('App usage', '/management/app-usage', title: 'App usage'),
   ]),
   SectionSpec('Settings', Icons.settings_rounded, [
     SectionTab('General', '/management/settings', title: 'Settings',
