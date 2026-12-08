@@ -3,6 +3,7 @@ import 'error_reporter.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
 import 'gps_tracking_service.dart';
+import 'screen_usage.dart';
 import 'user_store.dart';
 import 'session_storage.dart';
 import 'dart:convert';
@@ -4451,6 +4452,18 @@ class SupabaseService {
     return List<Map<String, dynamic>>.from(rows as List);
   }
 
+  /// Reports > App usage: visits and people per screen and role.
+  static Future<List<Map<String, dynamic>>> fetchScreenUsage(DateTime from, DateTime to) async {
+    final rows = await _db!.rpc('screen_usage_summary', params: {'p_from': _isoDay(from), 'p_to': _isoDay(to)});
+    return List<Map<String, dynamic>>.from(rows as List);
+  }
+
+  /// Reports > App usage: people who opened the app each day.
+  static Future<List<Map<String, dynamic>>> fetchScreenUsageDaily(DateTime from, DateTime to) async {
+    final rows = await _db!.rpc('screen_usage_daily', params: {'p_from': _isoDay(from), 'p_to': _isoDay(to)});
+    return List<Map<String, dynamic>>.from(rows as List);
+  }
+
   /// Change one day from the Month summary calendar. Returns 'applied',
   /// 'sent' (HR: waits for Management) or throws with the reason.
   static Future<String> changeAttendanceDay({
@@ -5532,6 +5545,8 @@ class SupabaseService {
   // launches on this device even though the user "signed out".
   static Future<void> signOut() async {
     try {
+      await ScreenUsage.flush();
+      ScreenUsage.reset();
       await _db?.auth.signOut();
     } catch (_) {
       // Best-effort — local session/UI state is already being cleared by
